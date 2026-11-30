@@ -4,7 +4,7 @@ Agent-facing notes for this repo. Human overview is in [README.md](README.md).
 
 ## Status
 
-Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/portal` exclusive AP-only mode built and commissioned the Zero 2 W end to end; `edge/image` builds dev and prod images (pi-gen in Docker, `edge/image/build.sh`), prod image passed the first milestone on the Zero 2 W (commissioning, reboot into read-only root, `/data` and Wi-Fi persist, no root writes, SSH/serial owner access, `kiosk-overlay` round trip); `backend/server` embedded MQTT broker (Aedes: device auth, ACLs, online/offline, heartbeats, events, commands, config metadata) built and tested, deployed on dante with MQTT over TLS via Traefik (`mqtts://kiosk.svc.skyline.family:8883`, verified end to end 2026-11-30); agent and renderer not started. Hardware spike results in `.plan/zero-w-spike-results.md`. Source of truth: `.plan/raspberry_pi_zero_w_kiosk_project_plan.md`. Read it before making design decisions. Do not contradict its settled decisions without asking.
+Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/portal` exclusive AP-only mode built and commissioned the Zero 2 W end to end; `edge/image` builds dev and prod images (pi-gen in Docker, `edge/image/build.sh`), prod image passed the first milestone on the Zero 2 W (commissioning, reboot into read-only root, `/data` and Wi-Fi persist, no root writes, SSH/serial owner access, `kiosk-overlay` round trip); `backend/server` embedded MQTT broker (Aedes: device auth, ACLs, online/offline, heartbeats, events, commands, config metadata) built and tested, MQTT over TLS through a TCP TLS proxy verified end to end; agent and renderer not started. Hardware spike results in `.plan/zero-w-spike-results.md`. Source of truth: `.plan/raspberry_pi_zero_w_kiosk_project_plan.md`. Read it before making design decisions. Do not contradict its settled decisions without asking.
 
 ## Architecture summary
 
@@ -62,7 +62,7 @@ First milestone: commissioning flow works on real Zero W hardware (portal, Wi-Fi
 - Machine-id: one per device, created on first startup and kept in `/data/machine-id` (initramfs hook); no reset command, deleting the file gives a new one.
 - Display: DRM/KMS (vc4), two dumb buffers with page flips, XRGB8888; decode row by row into the back buffer and flip only after a full decode. Not `/dev/fb0` (16 bpp, no flip). Spikes 2+3 in `.plan/zero-w-spike-results.md`.
 - Wi-Fi: exclusive AP-only setup mode. Concurrent AP + client (virtual `uap0`) is not implemented for now; revisit only if the phone drop during validation is a real problem.
-- TLS: terminated by a reverse proxy with a publicly trusted cert. Server runs plain HTTP behind it (`TRUST_PROXY`). No custom CA on devices. End-to-end HTTPS commissioning verified 2026-11-29 against the homelab test server (see `backend/server/AGENTS.md`).
+- TLS: terminated by a reverse proxy with a publicly trusted cert. Server runs plain HTTP behind it (`TRUST_PROXY`). No custom CA on devices. End-to-end HTTPS commissioning verified against a real proxy deployment.
 
 ## Open decisions
 
