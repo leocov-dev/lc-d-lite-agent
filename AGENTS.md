@@ -4,7 +4,7 @@ Agent-facing notes for this repo. Human overview is in [README.md](README.md).
 
 ## Status
 
-Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/portal` exclusive AP-only mode built and commissioned the Zero 2 W end to end; `edge/image` builds dev and prod images (pi-gen in Docker, `edge/image/build.sh`), prod image passed the first milestone on the Zero 2 W (commissioning, reboot into read-only root, `/data` and Wi-Fi persist, no root writes, SSH/serial owner access, `kiosk-overlay` round trip); agent and renderer not started. Hardware spike results in `.plan/zero-w-spike-results.md`. Source of truth: `.plan/raspberry_pi_zero_w_kiosk_project_plan.md`. Read it before making design decisions. Do not contradict its settled decisions without asking.
+Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/portal` exclusive AP-only mode built and commissioned the Zero 2 W end to end; `edge/image` builds dev and prod images (pi-gen in Docker, `edge/image/build.sh`), prod image passed the first milestone on the Zero 2 W (commissioning, reboot into read-only root, `/data` and Wi-Fi persist, no root writes, SSH/serial owner access, `kiosk-overlay` round trip); `backend/server` embedded MQTT broker (Aedes: device auth, ACLs, online/offline, heartbeats, events, commands, config metadata) built and tested; MQTT TLS on dante, agent and renderer not started. Hardware spike results in `.plan/zero-w-spike-results.md`. Source of truth: `.plan/raspberry_pi_zero_w_kiosk_project_plan.md`. Read it before making design decisions. Do not contradict its settled decisions without asking.
 
 ## Architecture summary
 

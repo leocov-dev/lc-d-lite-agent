@@ -39,7 +39,7 @@ A device may only touch its own prefix:
 
 - Subscribe: `kiosk/{uuid}/commands`, `kiosk/{uuid}/image/available`, `kiosk/{uuid}/metadata`.
 - Publish: `kiosk/{uuid}/status`, `kiosk/{uuid}/heartbeat`, `kiosk/{uuid}/events`.
-- No wildcards. Everything else is denied.
+- No wildcards. Everything else is denied. A denied subscribe gets SUBACK failure (0x80); a denied publish closes the connection.
 
 The server's own client publishes and subscribes to `kiosk/+/...`. Revoking a device token disconnects the session and rejects reconnects.
 

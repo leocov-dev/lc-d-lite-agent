@@ -24,8 +24,10 @@ export class SchemaValidator {
     for (const f of files) this.ajv.addSchema(JSON.parse(readFileSync(f, "utf8")));
   }
 
+  /** name is e.g. "rest/register.request", or "common#/$defs/device_config" for a definition. */
   private get(name: string): ValidateFunction {
-    const v = this.ajv.getSchema(`${ID_BASE}${name}.schema.json`);
+    const [file, frag] = name.split("#");
+    const v = this.ajv.getSchema(`${ID_BASE}${file}.schema.json${frag ? `#${frag}` : ""}`);
     if (!v) throw new Error(`unknown schema ${name}`);
     return v;
   }

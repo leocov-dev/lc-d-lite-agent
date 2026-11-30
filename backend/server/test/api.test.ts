@@ -28,6 +28,7 @@ const config = (db: DbConfig): AppConfig => ({
   ...loadConfig({ PAIRING_SECRET: "test-secret", ADMIN_TOKEN: ADMIN, PUBLIC_BASE_URL: "https://kiosk.test", MQTT_PUBLIC_URL: "mqtts://kiosk.test:8883" }),
   db,
   registerLimit: { perIp: 1000, perDevice: 10 }, // every test request comes from 127.0.0.1
+  mqtt: { broker: "embedded", host: "127.0.0.1", port: 0 },
 });
 
 const newUuid = () => randomUUID(); // v4, lowercase

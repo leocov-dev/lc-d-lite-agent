@@ -29,6 +29,13 @@ export interface EventRequest {
   [k: string]: unknown;
 }
 
+export interface ConfigPatch {
+  device_name?: string;
+  heartbeat_interval_s?: number;
+  timezone?: string | null;
+  rotation?: number;
+}
+
 export type AuthedDevice = Pick<DevicesTable, "uuid" | "name" | "group_id">;
 
 const RATE_WINDOW_MS = 15 * 60_000;
@@ -93,6 +100,7 @@ export class DevicesService {
         token_issued_at: now,
         revoked_at: null,
         last_seen_at: now,
+        config_updated_at: now,
       };
       const existing = await trx.selectFrom("devices").select(["uuid", "config_version"]).where("uuid", "=", req.device_uuid).executeTakeFirst();
       if (existing) {
@@ -109,6 +117,8 @@ export class DevicesService {
             rotation: 0,
             registered_at: now,
             last_heartbeat_json: null,
+            online: 0,
+            status_changed_at: null,
           })
           .execute();
       }
@@ -193,10 +203,102 @@ export class DevicesService {
         "devices.registered_at",
         "devices.last_seen_at",
         "devices.revoked_at",
+        "devices.online",
+        "devices.status_changed_at",
       ])
       .orderBy("devices.registered_at")
       .execute();
-    return rows;
+    return rows.map((r) => ({ ...r, online: r.online === 1 }));
+  }
+
+  /** Admin detail view: status, desired config, last heartbeat, recent events. */
+  async detail(uuid: string, eventLimit = 20) {
+    const d = await this.db
+      .selectFrom("devices")
+      .innerJoin("groups", "groups.id", "devices.group_id")
+      .selectAll("devices")
+      .select("groups.name as group")
+      .where("devices.uuid", "=", uuid)
+      .executeTakeFirst();
+    if (!d) throw new ApiError(404, "not_found", "Device not found.");
+    const events = await this.db
+      .selectFrom("device_events")
+      .select(["event_id", "type", "severity", "occurred_at", "received_at", "message", "data_json"])
+      .where("device_uuid", "=", uuid)
+      .orderBy("received_at", "desc")
+      .limit(eventLimit)
+      .execute();
+    return {
+      uuid: d.uuid,
+      name: d.name,
+      group: d.group,
+      hardware_model: d.hardware_model,
+      software_version: d.software_version,
+      capabilities: JSON.parse(d.capabilities_json),
+      registered_at: d.registered_at,
+      revoked_at: d.revoked_at,
+      online: d.online === 1,
+      status_changed_at: d.status_changed_at,
+      last_seen_at: d.last_seen_at,
+      last_heartbeat: d.last_heartbeat_json ? JSON.parse(d.last_heartbeat_json) : null,
+      config: this.deviceConfig(d),
+      config_updated_at: d.config_updated_at,
+      events: events.map(({ data_json, ...e }) => ({ ...e, data: JSON.parse(data_json) })),
+    };
+  }
+
+  /** Changes desired config and bumps config_version. Returns the new config. */
+  async updateConfig(uuid: string, patch: ConfigPatch) {
+    const now = this.clock.nowIso();
+    return this.db.transaction().execute(async (trx) => {
+      const d = await trx.selectFrom("devices").selectAll().where("uuid", "=", uuid).executeTakeFirst();
+      if (!d) throw new ApiError(404, "not_found", "Device not found.");
+      const set: Partial<DevicesTable> = { config_version: d.config_version + 1, config_updated_at: now };
+      if (patch.device_name !== undefined) set.name = patch.device_name;
+      if (patch.heartbeat_interval_s !== undefined) set.heartbeat_interval_s = patch.heartbeat_interval_s;
+      if (patch.timezone !== undefined) set.timezone = patch.timezone;
+      if (patch.rotation !== undefined) set.rotation = patch.rotation;
+      await trx.updateTable("devices").set(set).where("uuid", "=", uuid).execute();
+      const updated = { ...d, ...set } as DevicesTable;
+      return { config: this.deviceConfig(updated), updated_at: now };
+    });
+  }
+
+  /** MQTT auth: token must belong to this UUID and not be revoked. */
+  async verifyToken(uuid: string, token: string): Promise<boolean> {
+    const d = await this.db
+      .selectFrom("devices")
+      .select(["uuid", "revoked_at"])
+      .where("token_hash", "=", hashDeviceToken(token))
+      .executeTakeFirst();
+    return !!d && d.uuid === uuid && !d.revoked_at;
+  }
+
+  async get(uuid: string): Promise<DevicesTable | undefined> {
+    return this.db.selectFrom("devices").selectAll().where("uuid", "=", uuid).executeTakeFirst();
+  }
+
+  /** Unrevoked devices, for republishing retained state at startup. */
+  async listActive(): Promise<Pick<DevicesTable, "uuid" | "config_version" | "config_updated_at" | "registered_at">[]> {
+    return this.db
+      .selectFrom("devices")
+      .select(["uuid", "config_version", "config_updated_at", "registered_at"])
+      .where("revoked_at", "is", null)
+      .execute();
+  }
+
+  /** Records a connection transition. No-op when the state is unchanged, so status_changed_at stays the transition time. */
+  async setOnline(uuid: string, online: boolean, softwareVersion?: string): Promise<void> {
+    const now = this.clock.nowIso();
+    const set: Partial<DevicesTable> = { online: online ? 1 : 0, status_changed_at: now };
+    if (online) set.last_seen_at = now;
+    await this.db.updateTable("devices").set(set).where("uuid", "=", uuid).where("online", "!=", online ? 1 : 0).execute();
+    if (softwareVersion) await this.db.updateTable("devices").set({ software_version: softwareVersion }).where("uuid", "=", uuid).execute();
+  }
+
+  /** Embedded broker restarted with the server: no session survived. */
+  async markAllOffline(): Promise<void> {
+    await this.db.updateTable("devices").set({ online: 0, status_changed_at: this.clock.nowIso() }).where("online", "=", 1).execute();
   }
 
   async revoke(uuid: string): Promise<void> {

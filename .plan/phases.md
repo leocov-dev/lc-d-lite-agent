@@ -106,12 +106,12 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
 ## Phase 4: Server communication
 
 - [ ] MQTT broker setup with TLS `backend/server`
-  - [ ] Broker interface: `verifyDevice`, publish/subscribe authorization, `revokeDevice`
-  - [ ] Embedded Aedes implementation (default) with in-process auth hooks and persistence
+  - [x] Broker interface: `verifyDevice`, publish/subscribe authorization, `revokeDevice`
+  - [x] Embedded Aedes implementation (default) with in-process auth hooks and persistence (in-memory; retained state rebuilt from the DB at startup)
   - [ ] Mosquitto implementation via dynamic security plugin (no mosquitto-go-auth, it is archived)
-  - [ ] Embedded broker mode bundled with the backend
+  - [x] Embedded broker mode bundled with the backend
   - [ ] Mosquitto mode with token auth and ACLs
-  - [ ] Per-device authentication and topic ACLs
+  - [x] Per-device authentication and topic ACLs
 - [ ] Device MQTT client over TLS `edge/agent`
   - [ ] Reconnect with backoff
 - [ ] Heartbeat and online/offline status
@@ -120,7 +120,7 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [ ] Server retains desired config and content version
   - [ ] Device fetches current state on reconnect
 - [ ] Event and error reporting
-- [ ] Admin view of device status `backend/server`
+- [ ] Admin view of device status `backend/server` (API done: `GET /admin/devices`, `GET /admin/devices/:uuid`; UI pending)
 - [ ] Push the primary admin's password to devices after adoption (console/serial login as `admin`). Device writes the crypt hash to `/data/admin/password-hash`; `kiosk-admin-password.service` applies it at boot. Needs backend admin accounts (username always `admin`)
 
 **Milestone:** server can monitor and command a device.

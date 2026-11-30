@@ -17,11 +17,12 @@ Language: TypeScript / Node with NestJS.
 - `src/config.ts` – env config (below).
 - `src/devices/` – register, config, heartbeat, events, device auth guard.
 - `src/pairing/` – pairing codes and groups.
-- `src/admin/` – interim admin API behind `ADMIN_TOKEN`: `POST /admin/pairing-codes`, `GET /admin/devices`, `POST /admin/devices/:uuid/revoke`.
+- `src/admin/` – interim admin API behind `ADMIN_TOKEN`: `POST /admin/pairing-codes`, `GET /admin/devices`, `GET /admin/devices/:uuid` (status, config, last heartbeat, 20 recent events), `POST /admin/devices/:uuid/revoke`, `POST /admin/devices/:uuid/commands` (`{type, params?, ttl_s?}`, 202), `PATCH /admin/devices/:uuid/config` (any of `device_name`, `heartbeat_interval_s`, `timezone`, `rotation`; bumps `config_version`, publishes retained `metadata`).
+- `src/mqtt/` – broker layer. `policy.ts`: topic ACL rules from `protocol/mqtt.md`, shared by every broker. `broker.ts`: `DeviceBroker` interface (`start`, `publish`, `revokeDevice`, `isConnected`) and `BrokerHooks` (`verifyDevice`, `onDeviceMessage`, `onConnection`). `aedes-broker.ts`: embedded Aedes. `mqtt.service.ts`: broker-agnostic glue (auth against token hashes, inbound status/heartbeat/events validated against protocol schemas, outbound commands and metadata).
 - `src/common/` – `ApiError`, `Clock` (injectable, tests advance it), `RateLimiter`, credential helpers.
 
 ## Env
-`PORT` (8080), `PUBLIC_BASE_URL`, `MQTT_PUBLIC_URL`, `DB_DRIVER` (sqlite|postgres), `SQLITE_PATH`, `DATABASE_URL`, `PAIRING_SECRET` (required in production), `ADMIN_TOKEN` (admin API off if unset), `PAIRING_CODE_TTL_MINUTES` (15-30, default 30), `REGISTER_LIMIT_PER_IP` (20), `REGISTER_LIMIT_PER_DEVICE` (10), `DEFAULT_HEARTBEAT_INTERVAL_S` (60), `TLS_CERT_FILE` + `TLS_KEY_FILE` (optional direct HTTPS, dev/testing only), `TRUST_PROXY`.
+`PORT` (8080), `PUBLIC_BASE_URL`, `MQTT_PUBLIC_URL`, `DB_DRIVER` (sqlite|postgres), `SQLITE_PATH`, `DATABASE_URL`, `PAIRING_SECRET` (required in production), `ADMIN_TOKEN` (admin API off if unset), `PAIRING_CODE_TTL_MINUTES` (15-30, default 30), `REGISTER_LIMIT_PER_IP` (20), `REGISTER_LIMIT_PER_DEVICE` (10), `DEFAULT_HEARTBEAT_INTERVAL_S` (60), `TLS_CERT_FILE` + `TLS_KEY_FILE` (optional direct HTTPS, dev/testing only), `TRUST_PROXY`, `MQTT_BROKER` (embedded|none, default embedded), `MQTT_HOST` (0.0.0.0), `MQTT_PORT` (1883), `MQTT_TLS_CERT_FILE` + `MQTT_TLS_KEY_FILE` (optional direct mqtts on the broker listener; normally a proxy terminates TLS).
 
 Production TLS is terminated by a reverse proxy in front of the server; set `TRUST_PROXY`. See plan §7 "TLS termination".
 
@@ -30,6 +31,15 @@ Production TLS is terminated by a reverse proxy in front of the server; set `TRU
 - Image env defaults: `NODE_ENV=production`, `SQLITE_PATH=/data/lcdcr.sqlite`, `PROTOCOL_SCHEMAS_DIR=/app/protocol/schemas`. Runs as `node`; healthcheck hits `/api/v1/health`.
 - CI: `.github/workflows/server-image.yml` pushes `ghcr.io/leocov-dev/lc-display-cast-relay-server` (`latest`, `sha-<short>`) for amd64 + arm64 on pushes to `main` touching the server or schemas. The repo is private; the package is set public by hand on GitHub so hosts pull without credentials.
 - Test deployment: a stack on the homelab host `dante` (lc-homelab repo, `stacks-dante/`), behind Traefik with a real certificate. Hostnames live there, not here.
+
+## MQTT (as built)
+- Embedded Aedes 1.x, in-memory persistence. On startup: all devices marked offline (no session survives a restart), then retained `metadata` republished from the DB for every unrevoked device. Devices fetch `GET /devices/config` after each connect anyway.
+- Auth: client ID and username must both be the device UUID; password is the device token, checked against the stored hash; revoked tokens fail. Re-register and revoke drop the live session.
+- ACLs: exact topics only. Denied subscribe returns SUBACK 0x80 and keeps the connection. Denied publish closes the connection (MQTT 3.1.1 has no publish NACK). Device payloads capped at 16 KiB.
+- Online/offline: from broker connect/disconnect, plus `status` messages and the last will. A late `offline` will is ignored while the device has a live session. Writes per device go through one queue so they apply in order. `online`, `status_changed_at` columns on `devices`.
+- Invalid device payloads are dropped with a warning naming the schema path, never the values.
+- Commands are not stored server-side. Acks arrive as `command_ack` events.
+- Node: run tests through `mise exec --` (or an activated mise shell). A shell on another Node major segfaults loading `better-sqlite3`.
 
 ## Credentials
 - Pairing codes: 8 Crockford base32 chars, stored as HMAC-SHA256 keyed by `PAIRING_SECRET` (low entropy, so not a plain hash). Claimed with a conditional update inside the register transaction.
@@ -41,7 +51,7 @@ Production TLS is terminated by a reverse proxy in front of the server; set `TRU
 - Self-hosted Docker first. Provide Docker Compose and Kubernetes examples. Capture worker deploys as a separate container.
 - Admin UI: Vue + Quasar SPA. Built to static files and served by NestJS. Single container is a requirement for small deployments. Keep the API UI-agnostic.
 - Embedded broker: Aedes. Auth via its `authenticate`, `authorizePublish`, `authorizeSubscribe` hooks backed by the device token store. No MQTT 5, clustering needs Redis or Mongo. Neither matters for v1.
-- Broker interface: `verifyDevice`, publish/subscribe authorization, `revokeDevice`. Build Aedes first.
+- Broker interface: `verifyDevice`, publish/subscribe authorization, `revokeDevice`. Aedes built (see "MQTT (as built)").
 - Mosquitto path: use the dynamic security plugin, managed from NestJS. Do not use mosquitto-go-auth (archived). Spike before promising parity, and check the plugin's default ACL behavior.
 - Admin UI needs a live remote browser view for capture login (noVNC or CDP screencast). Framework-independent.
 

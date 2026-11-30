@@ -59,6 +59,15 @@ const migrations: Record<string, Migration> = {
       await db.schema.createIndex("device_events_device_idx").on("device_events").columns(["device_uuid", "received_at"]).execute();
     },
   },
+  "0002_device_connection": {
+    async up(db: Kysely<any>) {
+      // Broker connection state. 1 = connected now. status_changed_at = last online/offline transition.
+      await db.schema.alterTable("devices").addColumn("online", "integer", (c) => c.notNull().defaultTo(0)).execute();
+      await db.schema.alterTable("devices").addColumn("status_changed_at", "text").execute();
+      // When desired config last changed. Sent as metadata.updated_at.
+      await db.schema.alterTable("devices").addColumn("config_updated_at", "text").execute();
+    },
+  },
 };
 
 class InCodeProvider implements MigrationProvider {

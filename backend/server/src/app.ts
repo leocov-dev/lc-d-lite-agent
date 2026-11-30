@@ -12,6 +12,9 @@ import { migrateToLatest } from "./db/migrations.js";
 import { DeviceAuthGuard, DevicesController } from "./devices/devices.controller.js";
 import { DevicesService } from "./devices/devices.service.js";
 import { DEFAULT_GROUP, PairingService } from "./pairing/pairing.service.js";
+import { AedesBroker } from "./mqtt/aedes-broker.js";
+import { DEVICE_BROKER, type DeviceBroker } from "./mqtt/broker.js";
+import { MqttService } from "./mqtt/mqtt.service.js";
 import { SchemaValidator } from "./protocol/schema-validator.js";
 
 @Controller("health")
@@ -24,7 +27,7 @@ class HealthController {
 
 @Module({})
 class AppModule {
-  static create(cfg: AppConfig, db: Db, clock: Clock): DynamicModule {
+  static create(cfg: AppConfig, db: Db, clock: Clock, broker: DeviceBroker | null): DynamicModule {
     return {
       module: AppModule,
       controllers: [HealthController, DevicesController, AdminController],
@@ -32,8 +35,10 @@ class AppModule {
         { provide: APP_CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
         { provide: Clock, useValue: clock },
+        { provide: DEVICE_BROKER, useValue: broker },
         { provide: SchemaValidator, useValue: new SchemaValidator(cfg.protocolSchemasDir) },
         DevicesService,
+        MqttService,
         PairingService,
         DeviceAuthGuard,
         AdminGuard,
@@ -46,6 +51,8 @@ export interface App {
   nest: INestApplication;
   db: Db;
   clock: Clock;
+  /** Null when MQTT_BROKER=none. */
+  broker: DeviceBroker | null;
   close(): Promise<void>;
 }
 
@@ -54,8 +61,9 @@ export async function createApp(cfg: AppConfig, opts: { clock?: Clock; logger?: 
   const db = createDb(cfg.db);
   await migrateToLatest(db);
   const clock = opts.clock ?? new Clock();
+  const broker = cfg.mqtt.broker === "embedded" ? new AedesBroker(cfg.mqtt) : null;
 
-  const nest = await NestFactory.create<NestExpressApplication>(AppModule.create(cfg, db, clock), {
+  const nest = await NestFactory.create<NestExpressApplication>(AppModule.create(cfg, db, clock, broker), {
     logger: opts.logger ?? ["log", "warn", "error"],
     httpsOptions: cfg.tls ? { cert: readFileSync(cfg.tls.certFile), key: readFileSync(cfg.tls.keyFile) } : undefined,
   });
@@ -70,6 +78,7 @@ export async function createApp(cfg: AppConfig, opts: { clock?: Clock; logger?: 
     nest,
     db,
     clock,
+    broker,
     async close() {
       await nest.close();
       await db.destroy();

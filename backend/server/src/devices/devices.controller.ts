@@ -2,6 +2,7 @@ import { Body, CanActivate, Controller, ExecutionContext, Get, HttpCode, Inject,
 import type { Request } from "express";
 import { ApiError } from "../common/api-error.js";
 import { bearerToken } from "../common/credentials.js";
+import { MqttService } from "../mqtt/mqtt.service.js";
 import { SchemaValidator } from "../protocol/schema-validator.js";
 import { DevicesService, type AuthedDevice, type EventRequest, type HeartbeatRequest, type RegisterRequest } from "./devices.service.js";
 
@@ -25,13 +26,16 @@ export class DevicesController {
   constructor(
     @Inject(DevicesService) private readonly devices: DevicesService,
     @Inject(SchemaValidator) private readonly schemas: SchemaValidator,
+    @Inject(MqttService) private readonly mqtt: MqttService,
   ) {}
 
   @Post("register")
   @HttpCode(201)
-  register(@Body() body: unknown, @Req() req: Request) {
+  async register(@Body() body: unknown, @Req() req: Request) {
     const r = this.schemas.assert<RegisterRequest>("rest/register.request", body);
-    return this.devices.register(r, req.ip ?? "unknown");
+    const res = await this.devices.register(r, req.ip ?? "unknown");
+    await this.mqtt.deviceRegistered(res.device_uuid);
+    return res;
   }
 
   @Get("config")

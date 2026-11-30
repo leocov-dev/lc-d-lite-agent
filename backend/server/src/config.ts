@@ -22,6 +22,10 @@ export interface AppConfig {
   defaultHeartbeatIntervalS: number;
   protocolSchemasDir: string;
   tls?: { certFile: string; keyFile: string };
+  /** Broker the server runs or talks to. "none" disables MQTT (REST fallback only). */
+  mqtt:
+    | { broker: "embedded"; host: string; port: number; tls?: { certFile: string; keyFile: string } }
+    | { broker: "none" };
 }
 
 export const APP_CONFIG = Symbol("APP_CONFIG");
@@ -52,6 +56,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const ttl = Number(env.PAIRING_CODE_TTL_MINUTES ?? 30);
   if (!(ttl >= 15 && ttl <= 30)) throw new Error("PAIRING_CODE_TTL_MINUTES must be 15-30");
 
+  const brokerKind = env.MQTT_BROKER ?? "embedded";
+  let mqtt: AppConfig["mqtt"];
+  if (brokerKind === "none") mqtt = { broker: "none" };
+  else if (brokerKind === "embedded") {
+    mqtt = {
+      broker: "embedded",
+      host: env.MQTT_HOST ?? "0.0.0.0",
+      port: Number(env.MQTT_PORT ?? 1883),
+      tls: env.MQTT_TLS_CERT_FILE && env.MQTT_TLS_KEY_FILE ? { certFile: env.MQTT_TLS_CERT_FILE, keyFile: env.MQTT_TLS_KEY_FILE } : undefined,
+    };
+  } else throw new Error(`MQTT_BROKER must be embedded or none, got ${brokerKind}`);
+
   const tls = env.TLS_CERT_FILE && env.TLS_KEY_FILE ? { certFile: env.TLS_CERT_FILE, keyFile: env.TLS_KEY_FILE } : undefined;
 
   return {
@@ -66,5 +82,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     defaultHeartbeatIntervalS: Number(env.DEFAULT_HEARTBEAT_INTERVAL_S ?? 60),
     protocolSchemasDir: env.PROTOCOL_SCHEMAS_DIR ?? defaultSchemasDir,
     tls,
+    mqtt,
   };
 }

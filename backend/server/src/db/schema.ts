@@ -35,6 +35,9 @@ export interface DevicesTable {
   registered_at: string;
   last_seen_at: string | null;
   last_heartbeat_json: string | null;
+  online: number;
+  status_changed_at: string | null;
+  config_updated_at: string | null;
 }
 
 export interface DeviceEventsTable {
