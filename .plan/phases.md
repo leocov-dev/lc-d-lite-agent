@@ -54,7 +54,7 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [x] Production: read-only, auto-start
 - [x] Owner access on both variants: user `admin`, key-only SSH (keys from the portal), console password, `kiosk-overlay` maintenance toggle
 - [x] systemd first-boot presets disabled (`disable *`), so a transient machine-id does not re-enable units each boot
-- [ ] Per-device machine-id: generate one on first startup if none is present and keep it in `/data`, so prod boots are no longer "first boots". No reset mode or command; the owner may still clear it by hand
+- [x] Per-device machine-id: generated on first startup if none is present and kept in `/data` (initramfs hook `kiosk-machine-id`), so prod boots are no longer "first boots". No reset mode or command; deleting `/data/machine-id` gives a new one
 
 **Milestone:** device boots reliably into a minimal custom environment.
 
@@ -69,7 +69,7 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [x] Detect first boot (no completed provisioning)
 - [x] Persist Wi-Fi credentials in NetworkManager profile
 - [x] Normal client mode (promoted `kiosk-wifi` profile autoconnects after reboot)
-- [ ] Recovery behavior (decided 2026-11-29: no outage threshold; recovery is a power cycle)
+- [ ] Recovery behavior (decided 2026-11-29: no outage threshold; recovery is a power cycle). **Deferred 2026-11-29 until the owner decides to build it**
   - [ ] After a drop in normal mode, retry the saved network indefinitely (NM autoconnect); never enter setup mode on a timer
   - [ ] At power-up on a commissioned device, if the saved network cannot be joined within a boot join window, start setup mode (recommissioning, portal with `-force`)
   - [ ] While in that setup mode, keep looking for the saved network and rejoin it if it appears (router slower than the Pi after a power cut)
@@ -85,7 +85,7 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
 - [x] Device identity `edge/portal`
   - [x] Generate and persist UUID v4
 - [x] Portal collects kiosk name, server URL, pairing code
-  - [x] Validate server reachable before registering (probe; HTTPS path covered by unit tests, end-to-end TLS test is Phase 7)
+  - [x] Validate server reachable before registering (probe). Verified over real HTTPS 2026-11-29 against `https://kiosk.svc.skyline.family` (homelab Traefik, Let's Encrypt)
 - [x] Server pairing `backend/server`
   - [x] Pairing code: single-use, 15-30 min expiry, rate-limited, bound to account or group
   - [x] `POST /api/v1/devices/register`
@@ -179,12 +179,12 @@ Can run alongside Phases 3-5.
 ## Phase 7: Production hardening
 
 - [ ] Packaging and deployment `backend/server`
-  - [ ] Dockerfile and image build
+  - [x] Dockerfile and image build (`backend/server/Dockerfile`, GitHub Actions to `ghcr.io/leocov-dev/lc-display-cast-relay-server`, amd64 + arm64)
   - [ ] Docker Compose example (server, optional Mosquitto, capture worker)
   - [ ] Kubernetes example manifests
   - [ ] Persistent volumes for DB, images, and browser profiles
   - [ ] Reverse proxy TLS example (Caddy) in Compose and Kubernetes examples
-  - [ ] End-to-end TLS commissioning test against the proxy
+  - [x] End-to-end TLS commissioning test against the proxy (2026-11-29: homelab Traefik on dante with a Let's Encrypt wildcard cert; NTP wait, OS trust store, recommissioning with `-force` to a new server, single Wi-Fi profile left)
 
 - [ ] Power interruption tests
   - [ ] During commissioning

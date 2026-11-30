@@ -45,8 +45,12 @@ install -d -m 0755 "${ROOTFS_DIR}/etc/NetworkManager/dnsmasq-shared.d"
 install -D -m 0644 files/timesyncd-dropin/10-kiosk-data.conf \
 	"${ROOTFS_DIR}/etc/systemd/system/systemd-timesyncd.service.d/10-kiosk-data.conf"
 
-# Every prod boot is a systemd "first boot" (empty machine-id, RAM overlay):
-# keep its preset-all from enabling anything. See files/00-kiosk.preset.
+# Per-device machine-id kept on /data and set from the initramfs, so prod
+# boots are not systemd "first boots". export-image rebuilds the initramfs.
+install -D -m 0755 files/kiosk-machine-id "${ROOTFS_DIR}/etc/initramfs-tools/scripts/init-bottom/kiosk-machine-id"
+
+# Belt and braces for any first boot (e.g. the hook failed): keep systemd's
+# preset-all from enabling anything. See files/00-kiosk.preset.
 install -D -m 0644 files/00-kiosk.preset "${ROOTFS_DIR}/etc/systemd/system-preset/00-kiosk.preset"
 
 # Overlay mode: systemd-remount-fs cannot remount the overlay root; skip it.

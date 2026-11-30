@@ -58,10 +58,11 @@ First milestone: commissioning flow works on real Zero W hardware (portal, Wi-Fi
 - Audience: home OSS project for tinkerers and homelabbers, not a commercial appliance. Devices stay enterable: user `admin`, console/serial password (default `kiosk`, later replaced by the backend's primary admin password via `/data/admin/password-hash`), key-only SSH with keys from the setup portal, `kiosk-overlay off` for maintenance. Details in `edge/image/AGENTS.md`.
 - Protocol schemas: JSON Schema for REST and MQTT payloads, plus MQTT topic docs.
 - Portal: custom Go service.
-- Recovery: no outage timer and no reset button. A device that cannot join its saved network at power-up starts setup mode (recommissioning) and keeps watching for the saved network; while running it retries forever. Server outages never trigger setup mode. Full wipe is reflashing. Per-device machine-id generated on first startup when missing.
+- Recovery (deferred, not built; the owner decides when): no outage timer and no reset button. A device that cannot join its saved network at power-up starts setup mode (recommissioning) and keeps watching for the saved network; while running it retries forever. Server outages never trigger setup mode. Full wipe is reflashing.
+- Machine-id: one per device, created on first startup and kept in `/data/machine-id` (initramfs hook); no reset command, deleting the file gives a new one.
 - Display: DRM/KMS (vc4), two dumb buffers with page flips, XRGB8888; decode row by row into the back buffer and flip only after a full decode. Not `/dev/fb0` (16 bpp, no flip). Spikes 2+3 in `.plan/zero-w-spike-results.md`.
 - Wi-Fi: exclusive AP-only setup mode. Concurrent AP + client (virtual `uap0`) is not implemented for now; revisit only if the phone drop during validation is a real problem.
-- TLS: terminated by a reverse proxy with a publicly trusted cert. Server runs plain HTTP behind it (`TRUST_PROXY`). No custom CA on devices. Not tested extensively now; end-to-end TLS test is Phase 7.
+- TLS: terminated by a reverse proxy with a publicly trusted cert. Server runs plain HTTP behind it (`TRUST_PROXY`). No custom CA on devices. End-to-end HTTPS commissioning verified 2026-11-29 against the homelab test server (see `backend/server/AGENTS.md`).
 
 ## Open decisions
 

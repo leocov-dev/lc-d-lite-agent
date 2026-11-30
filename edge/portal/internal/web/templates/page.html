@@ -37,7 +37,7 @@
   <p class="muted">This takes a few seconds. The page updates by itself.</p>
 {{else if .Working}}
   <div class="box">Working: {{.Status.Step}}…</div>
-  <p class="muted">Your phone will lose this network while the kiosk tests your Wi-Fi. If setup fails, <b>{{.APSSID}}</b> comes back within about two minutes. Rejoin it to see the error.</p>
+  <p class="muted">Your device will lose this network while the kiosk tests your Wi-Fi. If setup fails, <b>{{.APSSID}}</b> comes back within about two minutes. Rejoin it to see the error.</p>
 {{else}}
   {{if .Failed}}<div class="box err">{{.Status.Error}}</div>{{end}}
   {{if .FormError}}<div class="box err">{{.FormError}}</div>{{end}}
@@ -78,7 +78,7 @@
     <p class="muted">Lets you log in later with <code>ssh admin@&lt;kiosk&gt;</code>. One key per line.</p>
 
     <button type="submit">Connect</button>
-    <p class="muted">Your phone will disconnect from {{.APSSID}} while the kiosk tests the Wi-Fi.</p>
+    <p class="muted">Your device will disconnect from {{.APSSID}} while the kiosk tests the Wi-Fi.</p>
   </form>
 
   <form method="post" action="/rescan"><button class="secondary" type="submit">Rescan Wi-Fi networks</button></form>

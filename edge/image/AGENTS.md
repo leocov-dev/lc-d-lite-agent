@@ -49,7 +49,8 @@ Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](..
 - NetworkManager: `wifi.scan-rand-mac-address=no`, so wlan0 shows its real MAC while scanning. The portal reads it at start for the `Kiosk-Setup-XXXX` suffix; with randomisation the SSID changed every boot.
 - NetworkManager: keyfile plugin only, Wi-Fi enabled in `NetworkManager.state`. `netplan.io` stays installed (RPi's `network-manager` depends on it; purging it removes NM) but `/etc/netplan` is empty, so its generator renders nothing.
 - No swap.
-- Presets: `/etc/systemd/system-preset/00-kiosk.preset` is `disable *`. Prod's machine-id is empty and the root is a RAM overlay, so every boot is a systemd first boot and runs `preset-all` (enable-only). Without the file it enabled systemd-networkd, networkd-wait-online, ssh.socket, rsync, paxctld and userconfig on every boot (seen on hardware). Enable units explicitly in the stage scripts, never via presets.
+- Machine-id: initramfs hook `kiosk-machine-id` (`/etc/initramfs-tools/scripts/init-bottom/`, runs after overlayroot) mounts `/data` (root PARTUUID with `-03`), takes `/data/machine-id`, else a valid ID already in the root (dev, or prod booted with `kiosk-overlay off`), else a new random one; saves it atomically to `/data/machine-id` (0444) and writes the new root's `/etc/machine-id` (remounting a read-only root rw briefly). So prod boots are not systemd first boots and the ID is stable per card. Deleting `/data/machine-id` gives a new ID next boot; no other reset. Its mtime is 1970 (no clock in the initramfs). Verified on the Zero 2 W 2026-11-29 (hook hot-installed): ID created on first boot, unchanged after reboot, no "Detected first boot".
+- Presets: `/etc/systemd/system-preset/00-kiosk.preset` is `disable *`, a fallback for any first boot (empty machine-id, e.g. if the hook fails): systemd then runs `preset-all` (enable-only), which before the hook enabled systemd-networkd, networkd-wait-online, ssh.socket, rsync, paxctld and userconfig on every prod boot (seen on hardware). Enable units explicitly in the stage scripts, never via presets.
 
 ## Owner access (both variants)
 
@@ -69,5 +70,4 @@ Home OSS project: the owner must be able to get in, debug and maintain the Pi. D
 
 ## Open
 
-- Per-device machine-id (decided, not built): generate one on first startup when none is present, keep it in `/data`, and use it on every later boot so prod boots stop being systemd first boots. No reset mode or command. Today prod's machine-id is transient (see Presets).
 - Recovery (decided, not built): no button or outage timer. At power-up a commissioned device that cannot join its saved network within the boot join window starts the portal with `-force` and keeps watching for the saved network. Full wipe is reflashing.

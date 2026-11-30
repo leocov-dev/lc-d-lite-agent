@@ -21,8 +21,9 @@ rm -f "${ROOTFS_DIR}"/etc/ssh/ssh_host_*_key*
 on_chroot <<- CHROOT
 	for g in adm sudo netdev video systemd-journal; do adduser ${FIRST_USER_NAME} \$g; done
 	systemctl enable ssh.service kiosk-ssh-keygen.service kiosk-admin-password.service
-	# Replaced by kiosk-ssh-keygen. In prod machine-id is transient, so
-	# ConditionFirstBoot would regenerate keys on every boot.
+	# Replaced by kiosk-ssh-keygen (host key on /data). These key off
+	# ConditionFirstBoot, which recurs every prod boot if the
+	# kiosk-machine-id initramfs hook ever fails.
 	systemctl mask sshswitch.service regenerate_ssh_host_keys.service sshd-keygen.service
 CHROOT
 
