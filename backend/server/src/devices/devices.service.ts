@@ -301,6 +301,17 @@ export class DevicesService {
     await this.db.updateTable("devices").set({ online: 0, status_changed_at: this.clock.nowIso() }).where("online", "=", 1).execute();
   }
 
+  /** Removes the device and its events. Its token stops working (the hash is gone). */
+  async delete(uuid: string): Promise<void> {
+    const found = await this.db.transaction().execute(async (trx) => {
+      await trx.deleteFrom("device_events").where("device_uuid", "=", uuid).execute();
+      const res = await trx.deleteFrom("devices").where("uuid", "=", uuid).executeTakeFirst();
+      return Number(res.numDeletedRows) === 1;
+    });
+    if (!found) throw new ApiError(404, "not_found", "Device not found.");
+    this.log.log(`deleted device ${uuid}`);
+  }
+
   async revoke(uuid: string): Promise<void> {
     const res = await this.db.updateTable("devices").set({ revoked_at: this.clock.nowIso() }).where("uuid", "=", uuid).executeTakeFirst();
     if (Number(res.numUpdatedRows) !== 1) throw new ApiError(404, "not_found", "Device not found.");

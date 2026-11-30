@@ -132,6 +132,14 @@ export class MqttService implements BrokerHooks, OnApplicationBootstrap, OnAppli
     await this.broker?.revokeDevice(uuid);
   }
 
+  /** After deletion: drop the session and the retained state, so nothing is left for the UUID. */
+  async deviceDeleted(uuid: string): Promise<void> {
+    if (!this.broker) return;
+    await this.broker.revokeDevice(uuid);
+    await this.broker.clearRetained(uuid, "metadata");
+    await this.broker.clearRetained(uuid, "image/available");
+  }
+
   private enqueue(uuid: string, fn: () => Promise<void>): Promise<void> {
     const next = (this.queues.get(uuid) ?? Promise.resolve()).then(fn, fn);
     const tail = next.catch(() => {});

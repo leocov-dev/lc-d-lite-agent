@@ -1,4 +1,4 @@
-import { Body, CanActivate, Controller, ExecutionContext, Get, HttpCode, Inject, Injectable, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, CanActivate, Controller, Delete, ExecutionContext, Get, HttpCode, Inject, Injectable, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
 import { APP_CONFIG, type AppConfig } from "../config.js";
 import { ApiError } from "../common/api-error.js";
@@ -52,6 +52,14 @@ export class AdminController {
   @Get("devices/:uuid")
   device(@Param("uuid") uuid: string) {
     return this.devices.detail(uuid);
+  }
+
+  /** Removes the device, its events and its retained MQTT state. Re-commissioning creates it again. */
+  @Delete("devices/:uuid")
+  @HttpCode(204)
+  async deleteDevice(@Param("uuid") uuid: string): Promise<void> {
+    await this.devices.delete(uuid);
+    await this.mqtt.deviceDeleted(uuid);
   }
 
   @Post("devices/:uuid/revoke")

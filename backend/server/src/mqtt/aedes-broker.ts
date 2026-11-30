@@ -134,6 +134,18 @@ export class AedesBroker implements DeviceBroker {
     );
   }
 
+  clearRetained(uuid: string, sub: ServerTopic): Promise<void> {
+    const aedes = this.aedes;
+    if (!aedes) return Promise.resolve();
+    // An empty retained publish deletes the retained message (MQTT 3.1.1 §3.3.1.3).
+    return new Promise((resolve, reject) =>
+      aedes.publish(
+        { cmd: "publish", topic: deviceTopic(uuid, sub), payload: Buffer.alloc(0), qos: 0, retain: true, dup: false },
+        (err) => (err ? reject(err) : resolve()),
+      ),
+    );
+  }
+
   async revokeDevice(uuid: string): Promise<void> {
     const client = this.client(uuid);
     if (client) await new Promise<void>((r) => client.close(() => r()));

@@ -238,6 +238,30 @@ for (const drv of drivers) {
       assert.equal((await http.post(`/api/v1/admin/devices/${uuid}/commands`).set(admin()).send({ type: "restart" })).status, 409);
     });
 
+    it("deleting a device drops its session, data and retained state", async () => {
+      const { uuid, token } = await register();
+      const c = await connect(uuid, token);
+      await c.publishAsync(`kiosk/${uuid}/events`, JSON.stringify({ event_id: randomUUID(), type: "boot", occurred_at: new Date().toISOString(), severity: "info" }), { qos: 1 });
+      await waitFor(async () => (await detail(uuid)).events?.length === 1, "event stored");
+      const closed = new Promise<void>((r) => c.once("close", () => r()));
+      assert.equal((await http.delete(`/api/v1/admin/devices/${uuid}`).set(admin())).status, 204);
+      await closed;
+      assert.equal((await http.get(`/api/v1/admin/devices/${uuid}`).set(admin())).status, 404);
+      assert.equal((await http.delete(`/api/v1/admin/devices/${uuid}`).set(admin())).status, 404);
+      assert.equal((await http.get("/api/v1/devices/config").set("Authorization", `Bearer ${token}`)).status, 401);
+      await connectFails(uuid, token);
+
+      // Re-commissioning the same UUID starts from scratch.
+      const code = (await http.post("/api/v1/admin/pairing-codes").set(admin()).send({})).body.code;
+      const again = await http.post("/api/v1/devices/register").send({
+        device_uuid: uuid, device_name: "Again", hardware_model: "raspberry-pi-zero-2-w", software_version: "0.1.0",
+        capabilities: { display_width: 1920, display_height: 1080, wifi: true }, pairing_code: code,
+      });
+      assert.equal(again.status, 201);
+      assert.equal(again.body.config.config_version, 1, "a deleted device starts fresh");
+      assert.equal((await detail(uuid)).events.length, 0);
+    });
+
     it("last will marks a dropped device offline", async () => {
       const { uuid, token } = await register();
       const c = await connect(uuid, token);

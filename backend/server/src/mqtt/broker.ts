@@ -27,6 +27,8 @@ export interface DeviceBroker {
   publish(uuid: string, sub: ServerTopic, payload: object, opts: PublishOptions): Promise<void>;
   /** Drops the device's live session. Its token is already rejected by verifyDevice. */
   revokeDevice(uuid: string): Promise<void>;
+  /** Removes the retained message on kiosk/{uuid}/{sub}. */
+  clearRetained(uuid: string, sub: ServerTopic): Promise<void>;
   /** Whether the device has a live session, or undefined if this broker cannot tell. */
   isConnected(uuid: string): boolean | undefined;
   /** True when the broker restarts with the server, so no device session survives a restart. */
