@@ -16,15 +16,18 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [x] Pick admin UI: Vue + Quasar SPA, served by NestJS from the same container `backend/server`
   - [x] Pick embedded Node MQTT broker library: Aedes `backend/server`
   - [ ] Spike Mosquitto dynamic security plugin: runtime add/revoke of device users and ACLs, check default ACL behavior `backend/server`
-  - [ ] Confirm HDMI display and mini-HDMI cable available
-- [ ] Set up Zero W dev hardware (Pi Zero W on hand)
-  - [ ] Flash stock Raspberry Pi OS Lite 32-bit
-  - [ ] Confirm HDMI output at 1920×1080
-  - [ ] Confirm NetworkManager AP mode works on the onboard radio
+  - [x] Confirm HDMI display and mini-HDMI cable available
+- [x] Set up Zero W dev hardware (Zero 2 W `display-cast-relay-002`, same Wi-Fi chip as Zero W)
+  - [x] Flash stock Raspberry Pi OS 32-bit (desktop edition for the spikes; replaced by the custom Lite image in Phase 1)
+  - [x] Confirm HDMI output at 1920×1080
+  - [x] Confirm NetworkManager AP mode works on the onboard radio (Spike 5)
 - [ ] Early risk spikes on real hardware
-  - [ ] Choose display path: framebuffer or DRM/KMS `edge/renderer`
+  - [x] Choose display path: framebuffer or DRM/KMS `edge/renderer` (DRM/KMS, double-buffered dumb buffers, page flip; Spikes 2+3)
   - [ ] Measure PNG download time, decode time, and display latency `edge/agent` `edge/renderer`
-  - [ ] Confirm available RAM budget with OS running
+    - [x] Decode and display latency on Zero 2 W: 130-200 ms typical, ~450 ms worst case, end to end (Spikes 2+3)
+    - [ ] Download time over Wi-Fi (Spike 4 skipped 2026-11-29; measure with the real agent in Phase 5)
+    - [ ] Repeat decode on an original Zero W (expect 2-4x slower)
+  - [x] Confirm available RAM budget with OS running (313 MB of 424 MB available in normal mode)
 - [x] Draft v1 protocol
   - [x] Registration request and response `protocol`
   - [x] Heartbeat, config, events endpoints `protocol`
@@ -49,6 +52,9 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
 - [x] Separate dev and production image builds
   - [x] Dev: SSH, writable, verbose logs
   - [x] Production: read-only, auto-start
+- [x] Owner access on both variants: user `admin`, key-only SSH (keys from the portal), console password, `kiosk-overlay` maintenance toggle
+- [x] systemd first-boot presets disabled (`disable *`), so a transient machine-id does not re-enable units each boot
+- [ ] Per-device machine-id: generate one on first startup if none is present and keep it in `/data`, so prod boots are no longer "first boots". No reset mode or command; the owner may still clear it by hand
 
 **Milestone:** device boots reliably into a minimal custom environment.
 
@@ -56,44 +62,46 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
 
 - [x] Setup access point via NetworkManager `edge/portal`
   - [x] Device-specific SSID (`Kiosk-Setup-XXXX`)
-- [ ] Captive portal
-  - [x] Wi-Fi scan and network selection
+- [x] Captive portal
+  - [x] Wi-Fi scan and network selection (loading screen until the first scan, dropdown plus "Other network")
   - [x] Clear validation errors
+  - [x] Refill the form after a failed attempt; reuse Wi-Fi credentials that joined, pairing code dash optional
   - [x] Detect first boot (no completed provisioning)
 - [x] Persist Wi-Fi credentials in NetworkManager profile
-- [ ] Normal client mode
-- [ ] Recovery behavior
-  - [ ] Retry saved network with backoff
-  - [ ] Enter setup mode after configured Wi-Fi outage period
+- [x] Normal client mode (promoted `kiosk-wifi` profile autoconnects after reboot)
+- [ ] Recovery behavior (decided 2026-11-29: no outage threshold; recovery is a power cycle)
+  - [ ] After a drop in normal mode, retry the saved network indefinitely (NM autoconnect); never enter setup mode on a timer
+  - [ ] At power-up on a commissioned device, if the saved network cannot be joined within a boot join window, start setup mode (recommissioning, portal with `-force`)
+  - [ ] While in that setup mode, keep looking for the saved network and rejoin it if it appears (router slower than the Pi after a power cut)
   - [ ] Keep Wi-Fi and retry when only the server is down
-  - [ ] Preserve last working config when replacement fails
-- [ ] Optional physical button or sequence to force setup mode
+  - [x] Preserve last working config when replacement fails (candidate profile, token written only after 201)
+- [x] Force setup mode: power cycle the device where the saved network is unreachable (no button)
 - [x] Portal runs independently of agent and renderer
 
-**Milestone:** device configured with no SSH, keyboard, or manual file edits.
+**Milestone:** device configured with no SSH, keyboard, or manual file edits. Reached 2026-11-29.
 
 ## Phase 3: Commissioning and registration
 
-- [ ] Device identity `edge/portal`
+- [x] Device identity `edge/portal`
   - [x] Generate and persist UUID v4
-- [ ] Portal collects kiosk name, server URL, pairing code
-  - [ ] Validate server reachable over HTTPS
+- [x] Portal collects kiosk name, server URL, pairing code
+  - [x] Validate server reachable before registering (probe; HTTPS path covered by unit tests, end-to-end TLS test is Phase 7)
 - [x] Server pairing `backend/server`
   - [x] Pairing code: single-use, 15-30 min expiry, rate-limited, bound to account or group
   - [x] `POST /api/v1/devices/register`
   - [x] Issue individually revocable device credentials
   - [x] Device and pairing code records
-- [ ] Persist issued credentials atomically `edge/portal`
+- [x] Persist issued credentials atomically `edge/portal`
   - [x] Write temp file, flush, rename
 - [x] Do not mark commissioned until server accepts code
-- [ ] Factory reset and recommissioning
+- [ ] Recommissioning: power cycle without a reachable network starts setup mode (see Phase 2 recovery). Full wipe is reflashing the card
 - [x] Test server for end-to-end commissioning
-- [ ] Time sync before TLS validation (NTP) `edge/image`
-- [x] Dev-only `http://` server URL in portal (TLS is the reverse proxy's job) `edge/portal`
+- [x] Time sync before TLS validation (NTP) `edge/image` (portal waits for NTP on `https://` URLs; timesyncd clock file kept in `/data`)
+- [x] Portal accepts `http://` and `https://` server URLs (TLS is the reverse proxy's job; homelab servers may be plain HTTP) `edge/portal`
 
-**Milestone:** newly provisioned device appears as registered in the management system.
+**Milestone:** newly provisioned device appears as registered in the management system. Reached 2026-11-29.
 
-**Initial dev target:** boot into AP, portal, collect config, save UUID, join Wi-Fi, register with test server, save credentials, reboot into read-only normal mode.
+**Initial dev target:** boot into AP, portal, collect config, save UUID, join Wi-Fi, register with test server, save credentials, reboot into read-only normal mode. Reached 2026-11-29 on the Zero 2 W.
 
 ## Phase 4: Server communication
 
@@ -127,6 +135,7 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [ ] Verify size and SHA-256
   - [ ] Fetch latest image after every boot
 - [ ] Renderer `edge/renderer`
+  - [ ] Add libpng to the image (prod has none) `edge/image`
   - [ ] Decode PNG with libpng
   - [ ] Convert to display pixel format
   - [ ] Render to back buffer, swap after successful decode

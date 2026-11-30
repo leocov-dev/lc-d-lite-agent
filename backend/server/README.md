@@ -21,6 +21,17 @@ Create a pairing code:
 curl -X POST -H "Authorization: Bearer change-me" http://localhost:8080/api/v1/admin/pairing-codes
 ```
 
+## Docker
+
+Image: `ghcr.io/leocov-dev/lc-display-cast-relay-server` (built by GitHub Actions on pushes to `main`). Data lives in `/data`.
+
+```sh
+docker run -p 8080:8080 -v lcdcr-data:/data \
+  -e ADMIN_TOKEN=change-me -e PAIRING_SECRET=change-me \
+  -e PUBLIC_BASE_URL=https://kiosk.example.com -e TRUST_PROXY=true \
+  ghcr.io/leocov-dev/lc-display-cast-relay-server
+```
+
 ## Test
 
 ```sh

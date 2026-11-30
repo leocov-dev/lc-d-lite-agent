@@ -58,12 +58,14 @@ First milestone: commissioning flow works on real Zero W hardware (portal, Wi-Fi
 - Audience: home OSS project for tinkerers and homelabbers, not a commercial appliance. Devices stay enterable: user `admin`, console/serial password (default `kiosk`, later replaced by the backend's primary admin password via `/data/admin/password-hash`), key-only SSH with keys from the setup portal, `kiosk-overlay off` for maintenance. Details in `edge/image/AGENTS.md`.
 - Protocol schemas: JSON Schema for REST and MQTT payloads, plus MQTT topic docs.
 - Portal: custom Go service.
+- Recovery: no outage timer and no reset button. A device that cannot join its saved network at power-up starts setup mode (recommissioning) and keeps watching for the saved network; while running it retries forever. Server outages never trigger setup mode. Full wipe is reflashing. Per-device machine-id generated on first startup when missing.
+- Display: DRM/KMS (vc4), two dumb buffers with page flips, XRGB8888; decode row by row into the back buffer and flip only after a full decode. Not `/dev/fb0` (16 bpp, no flip). Spikes 2+3 in `.plan/zero-w-spike-results.md`.
 - Wi-Fi: exclusive AP-only setup mode. Concurrent AP + client (virtual `uap0`) is not implemented for now; revisit only if the phone drop during validation is a real problem.
 - TLS: terminated by a reverse proxy with a publicly trusted cert. Server runs plain HTTP behind it (`TRUST_PROXY`). No custom CA on devices. Not tested extensively now; end-to-end TLS test is Phase 7.
 
 ## Open decisions
 
-PNG throughput on Zero W, display path (fb vs DRM/KMS), config partition layout, pairing API, Wi-Fi recovery threshold, factory reset, app update mechanism, clock/NTP before TLS, shared vs per-kiosk captures. See plan sections 15 and 17.
+PNG throughput on an original Zero W (Zero 2 W measured), boot join window length, app update mechanism, shared vs per-kiosk captures. See plan sections 15 and 17.
 
 ## Repo layout
 
@@ -80,6 +82,7 @@ backend/            Runs off-device
   capture/          Website capture worker (Chromium + Playwright)
 protocol/           Shared REST and MQTT schemas
 localdev/           Docker Compose stack for local dev dependencies (Postgres)
+.github/workflows/  CI: server image to ghcr.io
 ```
 
 Each folder has a `README.md` and `AGENTS.md`. Update this section as code is added.

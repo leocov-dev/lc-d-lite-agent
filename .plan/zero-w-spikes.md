@@ -74,6 +74,8 @@ Decides: feasible update interval, whether the renderer must stream decode, buff
 
 Goal: can the Zero W's 2.4 GHz Wi-Fi and CPU keep up with the image path and MQTT?
 
+**Skipped (2026-11-29):** measured instead with the real agent, broker and server in Phases 4-5.
+
 - [ ] `iperf3` over Wi-Fi in both directions. Record signal strength and channel
 - [ ] Serve the PNG corpus over HTTPS from the Mac (local TLS cert). Time `curl` downloads: connect, TLS handshake, transfer, total
 - [ ] CPU use during download and TLS decrypt

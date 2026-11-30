@@ -69,5 +69,5 @@ Home OSS project: the owner must be able to get in, debug and maintain the Pi. D
 
 ## Open
 
-- Transient machine-id in prod (read-only root): every boot is a first boot (see Presets) and the journal's machine ID changes per boot. Device identity is the UUID in `/data`, so fine for now. `kiosk-overlay off` boots commit a machine-id to the real root, after which prod boots are no longer first boots. Option: persist one per device in `/data`.
-- Factory reset and recovery button need image-level support (later).
+- Per-device machine-id (decided, not built): generate one on first startup when none is present, keep it in `/data`, and use it on every later boot so prod boots stop being systemd first boots. No reset mode or command. Today prod's machine-id is transient (see Presets).
+- Recovery (decided, not built): no button or outage timer. At power-up a commissioned device that cannot join its saved network within the boot join window starts the portal with `-force` and keeps watching for the saved network. Full wipe is reflashing.

@@ -80,6 +80,16 @@ data, logs, and downloaded images are held in RAM.
 
   Runtime storage                     RAM-backed temporary files, logs,
                                       and image buffers
+
+  Recovery                            Power cycle. Setup mode starts
+                                      only when the saved network is
+                                      unreachable at power-up; no
+                                      outage timer (decided 2026-11-29)
+
+  Owner access                        Home OSS project for tinkerers:
+                                      user admin, key-only SSH with
+                                      keys from the portal, console
+                                      password, maintenance toggle
   -----------------------------------------------------------------------
 
 ## 3. Hardware and operating system
@@ -230,11 +240,13 @@ Recommended behavior:
 
   Saved network available             Connect normally
 
-  Saved network temporarily           Retry with backoff
-  unavailable                         
+  Saved network drops while running   Keep retrying indefinitely
+                                      (NetworkManager autoconnect). Never
+                                      enter setup mode on a timer
 
-  Wi-Fi remains unavailable for       Enter setup/recovery mode
-  several minutes                     
+  Power-up, saved network not         Start setup mode (recommissioning)
+  joinable within the boot join       and keep looking for the saved
+  window                              network; rejoin it if it appears
 
   Wi-Fi connected but server          Keep Wi-Fi connection and retry
   unavailable                         server
@@ -246,9 +258,13 @@ Recommended behavior:
 A management-server outage must not cause the device to erase Wi-Fi
 credentials or enter provisioning mode.
 
-Include an optional physical recovery button or startup button sequence
-to force setup mode. This provides a fallback if automatic recovery is
-insufficient or the device is installed somewhere difficult to access.
+Decided (2026-11-29): there is no outage threshold and no recovery
+button. Recovery is a power cycle: the owner moves the kiosk or changes
+the network, then power cycles it, and a device that cannot join its
+saved network at power-up starts the setup portal. The boot join window
+must be long enough for a normal boot, and setup mode keeps watching for
+the saved network so that a router booting slower than the Pi after a
+whole-house power cut does not strand the kiosk in setup mode.
 
 ## 6. Device identity and server registration
 
@@ -366,9 +382,10 @@ the OS trust store; no custom CA is installed on kiosks. MQTT over TLS
 follows the same model (proxy TLS termination or passthrough, or the
 broker's own listener; settled in Phase 4).
 
-TLS is not tested extensively for now. Local development runs the
-server over HTTP, and the portal accepts an `http://` server URL only
-behind a dev-only flag. An end-to-end TLS commissioning test, with a
+TLS is not tested extensively for now. The portal accepts both
+`https://` and `http://` server URLs (homelab servers on a LAN may run
+plain HTTP); a bare host gets `https://`, and the NTP wait applies to
+`https://` only. An end-to-end TLS commissioning test, with a
 Caddy example in the Compose and Kubernetes deployment examples, is
 deferred to Phase 7.
 
@@ -450,26 +467,28 @@ filesystem corruption during unexpected power loss.
 ``` text
 SD card
 |
-+-- Boot partition                 Read-only
++-- p1 /boot/firmware (vfat)       Read-only in prod
 |
-+-- Root filesystem                Read-only
++-- p2 / (ext4)                    Read-only, RAM overlay in prod
 |   +-- Operating system
 |   +-- Application binaries
 |   +-- Libraries
 |   +-- System configuration
 |
-+-- Device configuration           Writable
++-- p3 /data (ext4, 64 MB)         Writable
     +-- device.json
-    +-- wifi/
-    |   +-- NetworkManager profile
     +-- identity/
-    |   +-- device-token
+    |   +-- device_uuid
+    |   +-- device_token
+    +-- nm-connections/            bind-mounted NM keyfiles
     +-- provisioning/
-        +-- state.json
+    |   +-- complete
+    +-- ssh/                       host key, authorized_keys
+    +-- admin/password-hash        optional, from the backend
+    +-- timesync/                  timesyncd clock file
 ```
 
-This is a logical layout; the final partition and mount arrangement must
-be established during image construction.
+Built by `edge/image` (pi-gen); details in `edge/image/AGENTS.md`.
 
 ### Persistent data
 
@@ -617,9 +636,12 @@ image after each boot.
 
 ### Recovery mode
 
--   Retry the saved Wi-Fi network with backoff.
--   If Wi-Fi remains unavailable for a configured period, start the
-    setup access point and portal.
+-   While running, retry the saved Wi-Fi network indefinitely. No
+    outage timer starts the portal.
+-   At power-up, if the saved network cannot be joined within the boot
+    join window, start the setup access point and portal. Keep looking
+    for the saved network while in setup mode and rejoin it if it
+    appears.
 -   Do not enter Wi-Fi recovery merely because the management server is
     unavailable.
 -   Preserve existing configuration until replacement settings have been
@@ -658,7 +680,8 @@ file editing.
 -   Accept pairing code.
 -   Implement server registration.
 -   Receive and persist device-specific credentials.
--   Implement factory reset/recommissioning behavior.
+-   Implement recommissioning: power cycle without a reachable saved
+    network starts setup mode. A full wipe is reflashing the card.
 
 **Milestone:** A newly provisioned device appears as a registered device
 in the management system.
@@ -726,23 +749,32 @@ implementation:
 1.  **PNG throughput:** Measure representative PNG sizes and update
     intervals on the Zero W. Large files may make frequent updates
     impractical.
-2.  **Display interface:** Select and validate the exact Linux display
-    path, such as framebuffer or DRM/KMS, on the chosen Raspberry Pi OS
-    release.
+    Zero 2 W measured (Spikes 2+3): 130-200 ms from file to screen for
+    typical captures, ~450 ms worst case. Still open: download time over
+    Wi-Fi and the original Zero W's slower CPU.
+2.  **Display interface:** Decided (2026-11-29, Spikes 2+3): DRM/KMS
+    on `vc4`, two dumb buffers with page flips, XRGB8888. Not the fbdev
+    emulation (16 bpp, no page flip).
 3.  **Captive portal implementation:** Evaluate existing projects
     against current OS and Zero W compatibility, or implement a small
     custom portal.
-4.  **Configuration partition:** Choose filesystem, mount strategy,
-    permissions, and atomic-update procedure.
+4.  **Configuration partition:** Decided: third partition `/data`,
+    ext4, 64 MB, `noatime`, atomic writes (temp file, fsync, rename).
+    See section 9 and `edge/image/AGENTS.md`.
 5.  **Device authentication:** Decided: revocable device tokens (no
     client certificates). Remaining: token renewal and the revocation
     procedure.
-6.  **Pairing API:** Define code format, expiration, rate limits, and
-    server-side account/group association.
-7.  **Recovery threshold:** Choose how long Wi-Fi must be unavailable
-    before the device starts the setup portal.
-8.  **Factory reset:** Define a deliberate physical or administrative
-    reset procedure.
+6.  **Pairing API:** Decided: Crockford base32 `XXXX-XXXX` (dash
+    optional when typed), 15-30 minute expiry, single use, rate limited,
+    bound to a group. See `protocol/rest.md`.
+7.  **Recovery threshold:** Decided: none. Setup mode starts only at
+    power-up when the saved network is unreachable (section 5). Open:
+    the length of the boot join window.
+8.  **Factory reset:** Decided: no dedicated reset mode or command.
+    Power cycling without a reachable saved network gives
+    recommissioning; reflashing the card is the full wipe. The
+    per-device machine-id is generated on first startup when missing,
+    and the owner may clear it by hand.
 9.  **Application updates:** Decide whether updates will be delivered
     through a controlled image replacement process or a separate
     application-update mechanism.

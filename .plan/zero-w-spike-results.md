@@ -142,3 +142,51 @@ Running services worth stripping later: lightdm, accounts-daemon, avahi-daemon, 
 - Boot partition read-only in production.
 
 **Not yet done:** pull-the-plug test (20+ cycles during writes); manual read-only root without overlayroot (not needed unless overlayroot causes problems); check RAM overlay size against the full app footprint (Spike 9).
+
+## Spikes 2 + 3: Display path and PNG decode/render cost
+
+**Date:** 2026-11-29. **Board:** Zero 2 W (`display-cast-relay-002`), prod kiosk image (trixie, kernel 6.18.60+rpt-rpi-v7, `vc4-kms-v3d`, overlay root), cpufreq `ondemand` up to 1.0 GHz. **Files:** `edge/spikes/02-display/` (`build.sh` cross-builds `disp` with the Spike 8 toolchain and generates the corpus; `disp info|fb|kms|decode|show`). Run over SSH from `/tmp`; read-only on the system.
+
+**Caveat:** all numbers are from the Zero 2 W (Cortex-A53, 32-bit userland). The original Zero W (single-core ARM11) is not on hand; expect decode roughly 2-4x slower there. Re-measure on a Zero W before fixing the update interval.
+
+**Display stack (Spike 2):**
+
+| Item | Result |
+|---|---|
+| Driver | `vc4` DRM/KMS, dumb buffers, page flip with events, async flip supported |
+| Mode | HDMI-A-1 connected, 1920x1080 60 Hz preferred (cmdline `video=HDMI-A-1:1920x1080@60D`) |
+| Scanout formats | Primary plane: XRGB8888, ARGB8888, RGB565, packed RGB888/BGR888 and more |
+| `/dev/fb0` | `vc4drmfb` DRM fbdev emulation, 1920x1080, **16 bpp only**, single buffer |
+| Vblank period | 16.7 ms (flip events) |
+| Dumb buffer mapping | Write-combined: memcpy RAM -> buffer 7.5 ms (XRGB8888) / 3.5 ms (RGB565); reading back is slow (42 / 19 ms). Never read from the scanout buffer |
+| Buffer size | 8.1 MB (XRGB8888) / 4.1 MB (RGB565) each, from the 256 MB CMA pool |
+
+**PNG corpus (Spike 3):** 1920x1080, zlib level 6 (`make_corpus.py`): flat UI 44 KB, text dashboard 342 KB (RGBA variant 375 KB), chart with gradients 131 KB, photo-like 4.2 MB, random noise 6.2 MB (worst case).
+
+Decode, 5 runs each, median (min/max within 1%):
+
+| File | SHA-256 | Decode -> XRGB8888 (whole) | Row-by-row -> XRGB8888 | Row-by-row -> RGB565 |
+|---|---|---|---|---|
+| flat UI 44 KB | 0.9 ms | 131 ms | 134 ms | 108 ms |
+| text dashboard 342 KB | 6.9 ms | 158 ms | 161 ms | 135 ms |
+| text dashboard RGBA 375 KB | 7.5 ms | 207 ms | 211 ms | 185 ms |
+| chart/gradients 131 KB | 1.8 ms | 151 ms | 154 ms | 128 ms |
+| photo-like 4.2 MB | 59 ms | 348 ms | 351 ms | 326 ms |
+| noise 6.2 MB | 88 ms | 307 ms | 310 ms | 284 ms |
+
+SHA-256 (OpenSSL EVP) ~70 MB/s. Peak RSS of the test process 14-21 MB (includes the compressed file and a full frame in RAM). Temperature 43 -> 47 °C over the run; no throttling.
+
+End to end on screen (read from tmpfs, SHA-256, decode straight into the back buffer, page flip): **130-200 ms** for typical captures, **~450 ms** worst case (photo-like/noise). Decoding into RAM first and copying adds 10-70 ms and buys nothing: the back buffer is invisible until the flip, so a failed decode simply does not flip. RGB565 saves ~25 ms per frame and half the buffer memory.
+
+**Memory (Spike 9, part):** normal mode (commissioned, portal exited), nothing of ours running: 424 MB total, **313 MB available**, CMA 256 MB (reusable). Largest processes: NetworkManager 16 MB, systemd 11 + 10 MB, wpa_supplicant 10 MB. `/tmp` tmpfs 64 MB, overlay upper 213 MB.
+
+**Gotchas:**
+- The prod image has no libpng (Lite + stripping). The renderer needs `libpng16-16t64` in the image, or a static link (Debian's static zlib is not PIC: link with `-no-pie`).
+- Debian splits `drm_fourcc.h`/`drm.h` under `/usr/include/libdrm`; add it to the include path.
+- `vcgencmd` was not usable as `admin` over SSH (no `/dev/vcio` access); temperature read from `/sys/class/thermal`.
+
+**Visual check (owner watching the monitor):** test patterns, flips and all corpus images, XRGB8888 and RGB565, looked fine: no tearing or visible banding noticed. Informal, not a side-by-side comparison.
+
+**Not yet checked:** HDMI hot-unplug/replug while the renderer holds the display, monitor off at boot (the `D` mode flag forces 1080p; behaviour with the renderer not yet seen).
+
+**Verdict:** DRM/KMS with two dumb buffers and page flips; decode row by row straight into the back buffer, flip only after a complete decode, keep the front buffer as the last good image. XRGB8888 by default (no banding, 16 MB for two buffers is affordable); RGB565 only if a Zero W measurement says the 25 ms or the memory matters. Not `/dev/fb0`: 16 bpp only, no page flip. Display latency is not a constraint on the update interval at these sizes; download time (Spike 4) and the original Zero W's CPU are what remain.
