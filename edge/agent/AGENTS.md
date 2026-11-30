@@ -17,7 +17,7 @@ Scope: device manager and (Phase 5) image manager in one Go process.
 - `internal/identity/` – reads the portal's files, keeps `agent/config.json`.
 - `internal/command/` – command rules (expiry, dedupe, unknown → rejected).
 - `internal/backoff/`, `internal/sysinfo/`.
-- `deploy/kiosk-agent.service` – installed by `edge/image` (`stage-kiosk/05-agent`).
+- `deploy/kiosk-agent.service` + `deploy/kiosk-agent.path` – installed by `edge/image` (`stage-kiosk/05-agent`); only the path unit is enabled.
 
 ## Flags
 `-data-dir /data`, `-reboot-command "systemctl reboot"`, `-time-wait 90s` (NTP wait before the first TLS connection), `-version`.
@@ -36,9 +36,9 @@ Scope: device manager and (Phase 5) image manager in one Go process.
 - SIGTERM: retained `status` offline, then clean disconnect.
 
 ## Unit
-`After=network-online.target time-sync.target`, `ConditionPathExists=/data/provisioning/complete`, `Restart=always`, no start limit. No dependency on the portal. Runs as root (writes `/data`, reboots) with `ProtectSystem=strict`, `ReadWritePaths=/data`, `NoNewPrivileges`.
+`kiosk-agent.path` (`PathExists=/data/provisioning/complete`) starts the service at boot and right after commissioning; the portal exits without a reboot, and a boot-time condition alone missed that (seen on hardware: the agent waited for `time-sync.target`, checked the marker a second before the portal wrote it, and never ran). To stop the agent for maintenance, stop the path unit too: `systemctl stop kiosk-agent.path kiosk-agent`. Service: `After=network-online.target time-sync.target`, `ConditionPathExists=/data/provisioning/complete`, `Restart=always`, no start limit. No dependency on the portal. Runs as root (writes `/data`, reboots) with `ProtectSystem=strict`, `ReadWritePaths=/data`, `NoNewPrivileges`.
 
 ## Status
 - Unit tests (fake broker, `-race`) and e2e against the local server (embedded Aedes) pass.
 - Zero 2 W, 2026-11-30, run by hand from `/tmp` against a real TLS proxy deployment: connects in under 0.5 s, heartbeat fields filled (memory, CPU temp, Wi-Fi RSSI, time sync), config change applied and saved, refresh/identify/restart acked, offline on SIGTERM, no token in the log.
-- Not yet tested from a built image: the systemd unit and its sandboxing (`ProtectSystem=strict` with `systemctl reboot`), a real reboot, `reregister`.
+- Built prod image, Zero 2 W, 2026-11-30: service under `ProtectSystem=strict` connects over TLS; real `restart` acked, rebooted, back online in ~65 s with the agent started at boot. Path unit (post-commissioning start) and `reregister` on hardware still to test.

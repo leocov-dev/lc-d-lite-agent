@@ -27,7 +27,7 @@ type env struct {
 
 type fakeRegistrar struct{ err error }
 
-func (r *fakeRegistrar) Probe(context.Context, string) error { return nil }
+func (r *fakeRegistrar) Probe(_ context.Context, base string) (string, error) { return base, nil }
 func (r *fakeRegistrar) Register(_ context.Context, _ string, req register.Request) (*register.Response, error) {
 	if r.err != nil {
 		return nil, r.err

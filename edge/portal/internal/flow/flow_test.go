@@ -29,12 +29,19 @@ const (
 
 type fakeServer struct {
 	probeErr, regErr error
+	upgradeTo        string // Probe of an http:// base returns this base
 	got              register.Request
+	gotBase          string
 }
 
-func (s *fakeServer) Probe(context.Context, string) error { return s.probeErr }
-func (s *fakeServer) Register(_ context.Context, _ string, r register.Request) (*register.Response, error) {
-	s.got = r
+func (s *fakeServer) Probe(_ context.Context, base string) (string, error) {
+	if s.upgradeTo != "" && strings.HasPrefix(base, "http://") {
+		return s.upgradeTo, s.probeErr
+	}
+	return base, s.probeErr
+}
+func (s *fakeServer) Register(_ context.Context, base string, r register.Request) (*register.Response, error) {
+	s.got, s.gotBase = r, base
 	if s.regErr != nil {
 		return nil, s.regErr
 	}
@@ -216,6 +223,35 @@ func TestHTTPServerSkipsTimeGate(t *testing.T) {
 	}
 	if st := h.wait(t); st.Phase != Done {
 		t.Fatalf("status %+v", st)
+	}
+}
+
+func TestHTTPSUpgradeWaitsForTimeAndRegistersOverHTTPS(t *testing.T) {
+	h := newHarness(t, timesync.Always{})
+	h.srv.upgradeTo = "https://kiosk.example.com"
+	in := form()
+	in.ServerURL = "http://kiosk.example.com"
+	if err := h.f.Submit(in); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.Phase != Done {
+		t.Fatalf("status %+v", st)
+	}
+	if h.srv.gotBase != "https://kiosk.example.com" {
+		t.Fatalf("registered at %q", h.srv.gotBase)
+	}
+
+	// The upgraded URL needs the clock like any https URL.
+	h = newHarness(t, neverSynced{})
+	h.srv.upgradeTo = "https://kiosk.example.com"
+	if err := h.f.Submit(in); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.wait(t); st.Phase != Failed || !strings.Contains(st.Error, "network time") {
+		t.Fatalf("status %+v", st)
+	}
+	if h.srv.gotBase != "" {
+		t.Fatal("registered before time sync")
 	}
 }
 

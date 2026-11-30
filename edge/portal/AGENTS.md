@@ -42,7 +42,7 @@ Captive DNS: `kiosk-captive.conf` (`address=/#/10.42.0.1`) in `-dnsmasq-dir`, wr
 `kiosk-setup` (AP, open, shared, 10.42.0.1/24, band bg), `kiosk-wifi-new` (candidate, autoconnect off), `kiosk-wifi` (promoted, autoconnect on, priority 10). Other profiles on the device are left alone.
 
 ## Flow (exclusive mode)
-Submit → validate form (nothing touched on error) → AP down → load + activate candidate (30 s) → wait NTP 60 s (https URLs only) → probe server → register → save token + device.json → promote candidate → mark complete → delete AP → exit 0.
+Submit → validate form (nothing touched on error) → AP down → load + activate candidate (30 s) → wait NTP 60 s (https URLs only) → probe server (an `http://` URL that the server redirects to `https://` on the same host is upgraded, NTP wait runs, probe again; other redirects fail with "Server redirects to …") → register → save token + device.json → promote candidate → mark complete → delete AP → exit 0.
 Any failure: delete candidate, AP back up, error shown on next page load. Old `kiosk-wifi` and files untouched (token written only after 201).
 TLS "not yet valid" maps to a clock message, not a pairing error.
 After a failure the form is refilled from memory (name, SSID, server, SSH keys; pairing code too unless the error was a `pairing_code_*` one). Credentials that actually joined the Wi-Fi are kept in memory, and an empty password field for that same SSID reuses them, so a pairing/server failure does not mean retyping the Wi-Fi password. Memory only, gone when the portal exits; a password that failed to join is never kept.

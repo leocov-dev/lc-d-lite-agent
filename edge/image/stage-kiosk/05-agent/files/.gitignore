@@ -1,3 +1,4 @@
 # Copied in by build.sh.
 kiosk-agent
 kiosk-agent.service
+kiosk-agent.path

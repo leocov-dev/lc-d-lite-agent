@@ -56,7 +56,7 @@ type Form struct {
 }
 
 type Registrar interface {
-	Probe(ctx context.Context, base string) error
+	Probe(ctx context.Context, base string) (string, error)
 	Register(ctx context.Context, base string, r register.Request) (*register.Response, error)
 }
 
@@ -261,18 +261,40 @@ func (f *Flow) run(p *prepared) {
 	f.saved = &creds
 	f.mu.Unlock()
 
-	if strings.HasPrefix(p.base, "https://") {
+	// HTTPS needs a correct clock to validate the certificate.
+	waitTime := func() bool {
+		if !strings.HasPrefix(p.base, "https://") {
+			return true
+		}
 		f.step("Waiting for network time")
 		if err := timesync.Wait(ctx, f.d.Clock, f.d.TimeTimeout, f.d.TimePoll); err != nil {
 			fail("Connected to Wi-Fi, but network time did not sync. The network may block NTP (UDP port 123).", err)
-			return
+			return false
 		}
+		return true
+	}
+	if !waitTime() {
+		return
 	}
 
 	f.step("Contacting server")
-	if err := f.d.Server.Probe(ctx, p.base); err != nil {
+	base, err := f.d.Server.Probe(ctx, p.base)
+	if err != nil {
 		fail(serverMessage(p.base, err), err)
 		return
+	}
+	if base != p.base {
+		// http:// typed, server redirects to https:// on the same host.
+		f.d.Log.Info("server redirects to HTTPS; using it", "server", base)
+		p.base = base
+		if !waitTime() {
+			return
+		}
+		f.step("Contacting server")
+		if _, err := f.d.Server.Probe(ctx, p.base); err != nil {
+			fail(serverMessage(p.base, err), err)
+			return
+		}
 	}
 
 	f.step("Registering")
@@ -350,6 +372,10 @@ func serverMessage(base string, err error) string {
 			return "Server rejected the request: " + ae.Message
 		}
 		return fmt.Sprintf("Server error (%d %s).", ae.Status, ae.Code)
+	}
+	var re *register.RedirectError
+	if errors.As(err, &re) {
+		return "Server redirects to " + re.Location + ". Enter that address instead."
 	}
 	var ne *register.NetError
 	if errors.As(err, &ne) {

@@ -115,6 +115,42 @@ func TestRegisterRejectsWrongDevice(t *testing.T) {
 	}
 }
 
+func TestProbeRedirects(t *testing.T) {
+	c := NewClient()
+	ctx := context.Background()
+	redirect := func(code int, to string) string {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, to, code)
+		}))
+		t.Cleanup(srv.Close)
+		return srv.URL
+	}
+
+	// Same host, http -> https (Traefik answers 308): upgrade, keep the path prefix.
+	base := redirect(http.StatusPermanentRedirect, "https://127.0.0.1/kiosk/")
+	host := strings.TrimPrefix(base, "http://")
+	got, err := c.Probe(ctx, "http://"+host+"/kiosk")
+	if err != nil || got != "https://127.0.0.1/kiosk" {
+		t.Fatalf("upgrade: %q %v", got, err)
+	}
+	// Port in Location is kept.
+	base = redirect(http.StatusMovedPermanently, "https://127.0.0.1:8443/")
+	if got, err := c.Probe(ctx, base); err != nil || got != "https://127.0.0.1:8443" {
+		t.Fatalf("upgrade with port: %q %v", got, err)
+	}
+	// Another host: not followed.
+	base = redirect(http.StatusFound, "https://evil.example/")
+	var re *RedirectError
+	if _, err := c.Probe(ctx, base); !errors.As(err, &re) || re.Location != "https://evil.example/" {
+		t.Fatalf("cross-host: %v", err)
+	}
+	// Same host, still http: not followed.
+	base = redirect(http.StatusFound, "/elsewhere")
+	if _, err := c.Probe(ctx, base); !errors.As(err, &re) {
+		t.Fatalf("same-scheme: %v", err)
+	}
+}
+
 func TestClassifyTransport(t *testing.T) {
 	c := NewClient()
 	ctx := context.Background()
@@ -123,24 +159,24 @@ func TestClassifyTransport(t *testing.T) {
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	addr := ln.Addr().String()
 	ln.Close()
-	if err := c.Probe(ctx, "http://"+addr); kindOf(err) != NetConnect {
+	if _, err := c.Probe(ctx, "http://"+addr); kindOf(err) != NetConnect {
 		t.Errorf("refused: %v", err)
 	}
 
 	// Untrusted cert.
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
-	if err := c.Probe(ctx, srv.URL); kindOf(err) != NetCertUntrusted {
+	if _, err := c.Probe(ctx, srv.URL); kindOf(err) != NetCertUntrusted {
 		t.Errorf("untrusted: %v", err)
 	}
 	srv.Close()
 
 	// Plain HTTP on an https URL.
 	plain := httptest.NewServer(http.NotFoundHandler())
-	if err := c.Probe(ctx, strings.Replace(plain.URL, "http://", "https://", 1)); kindOf(err) != NetNotTLS {
+	if _, err := c.Probe(ctx, strings.Replace(plain.URL, "http://", "https://", 1)); kindOf(err) != NetNotTLS {
 		t.Errorf("not tls: %v", err)
 	}
 	// Any HTTP answer counts as reachable.
-	if err := c.Probe(ctx, plain.URL); err != nil {
+	if _, err := c.Probe(ctx, plain.URL); err != nil {
 		t.Errorf("probe 404: %v", err)
 	}
 	plain.Close()
@@ -152,7 +188,7 @@ func TestClassifyTransport(t *testing.T) {
 	future.StartTLS()
 	defer future.Close()
 	c.HTTP.Transport.(*http.Transport).TLSClientConfig = &tls.Config{RootCAs: pool}
-	if err := c.Probe(ctx, future.URL); kindOf(err) != NetClock {
+	if _, err := c.Probe(ctx, future.URL); kindOf(err) != NetClock {
 		t.Errorf("not yet valid: %v", err)
 	}
 }

@@ -43,7 +43,7 @@ Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](..
 
 ## Services
 
-- Enabled: NetworkManager, systemd-timesyncd (drop-in `RequiresMountsFor=/var/lib/systemd/timesync`), systemd-time-wait-sync, kiosk-portal, kiosk-agent (`stage-kiosk/05-agent`, static Go binary from `edge/agent`; starts only once `/data/provisioning/complete` exists).
+- Enabled: NetworkManager, systemd-timesyncd (drop-in `RequiresMountsFor=/var/lib/systemd/timesync`), systemd-time-wait-sync, kiosk-portal, kiosk-agent.path (`stage-kiosk/05-agent`, static Go binary from `edge/agent`; the path unit starts `kiosk-agent.service` once `/data/provisioning/complete` exists, at boot or right after commissioning).
 - Masked: lightdm, accounts-daemon, avahi, bluetooth, hciuart, packagekit, udisks2, rpcbind, nfs-blkmap, cloud-init*, cron, apt-daily*, man-db.timer, e2scrub*, fstrim.timer, rpi-resize*, dphys-swapfile, rpi-eeprom-update, ModemManager (pulled in by network-manager; no modem). Masking a unit that is not installed is harmless.
 - `systemd-remount-fs` drop-in: skipped when `/media/root-ro` is a mount point (overlay on). It cannot remount overlayroot's `/` ("No changes allowed in reconfigure") and would leave the system degraded.
 - NetworkManager: `wifi.scan-rand-mac-address=no`, so wlan0 shows its real MAC while scanning. The portal reads it at start for the `Kiosk-Setup-XXXX` suffix; with randomisation the SSID changed every boot.

@@ -120,7 +120,8 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [x] Server retains desired config and content version (content version: Phase 5)
   - [x] Device fetches current state on reconnect
 - [x] Event and error reporting (boot, config_applied, command_ack; REST fallback while MQTT is down)
-- [ ] Agent from a built image (`stage-kiosk/05-agent`): systemd unit under the read-only root, real reboot on `restart`, `reregister` into setup mode
+- [x] Agent from a built image (`stage-kiosk/05-agent`): systemd unit under the read-only root, real reboot on `restart` (2026-11-30)
+- [ ] Agent starts right after commissioning (`kiosk-agent.path`) and `reregister` into setup mode, on hardware
 - [ ] Admin view of device status `backend/server` (API done: `GET /admin/devices`, `GET /admin/devices/:uuid`; UI pending)
 - [ ] Push the primary admin's password to devices after adoption (console/serial login as `admin`). Device writes the crypt hash to `/data/admin/password-hash`; `kiosk-admin-password.service` applies it at boot. Needs backend admin accounts (username always `admin`)
 

@@ -21,9 +21,9 @@ build-arm:
 
 # Copy binary and unit to the dev Pi (PI_USER/PI_HOST from repo-root .env).
 deploy: build-arm
-	. ../../.env && scp $(OUT)/kiosk-agent deploy/kiosk-agent.service $$PI_USER@$$PI_HOST:/tmp/ && \
+	. ../../.env && scp $(OUT)/kiosk-agent deploy/kiosk-agent.service deploy/kiosk-agent.path $$PI_USER@$$PI_HOST:/tmp/ && \
 	ssh $$PI_USER@$$PI_HOST 'sudo -n install -m 0755 /tmp/kiosk-agent /usr/local/bin/kiosk-agent && \
-	  sudo -n install -m 0644 /tmp/kiosk-agent.service /etc/systemd/system/kiosk-agent.service && \
+	  sudo -n install -m 0644 /tmp/kiosk-agent.service /tmp/kiosk-agent.path /etc/systemd/system/ && \
 	  sudo -n systemctl daemon-reload && /usr/local/bin/kiosk-agent -version'
 
 clean:

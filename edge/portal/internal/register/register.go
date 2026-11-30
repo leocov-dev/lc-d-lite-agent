@@ -151,19 +151,42 @@ func NewClient() *Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
-// Probe checks the server answers HTTP(S) at base. Any HTTP response counts.
-func (c *Client) Probe(ctx context.Context, base string) error {
+// RedirectError is a redirect the portal does not follow on its own (another
+// host, or a downgrade). The installer should enter the target instead.
+type RedirectError struct{ Location string }
+
+func (e *RedirectError) Error() string { return "server redirects to " + e.Location }
+
+// Probe checks the server answers HTTP(S) at base and returns the base URL to
+// use from now on. Any HTTP response counts as reachable, except redirects:
+// http:// to https:// on the same host upgrades the base (so the pairing code
+// is never sent over plain HTTP to a server that wants HTTPS); any other
+// redirect is a *RedirectError.
+func (c *Client) Probe(ctx context.Context, base string) (string, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/", nil)
 	if err != nil {
-		return err
+		return base, err
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return Classify(err)
+		return base, Classify(err)
 	}
 	io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
 	resp.Body.Close()
-	return nil
+	switch resp.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+	default:
+		return base, nil
+	}
+	loc, err := resp.Location()
+	if err != nil {
+		return base, &RedirectError{Location: "(missing Location)"}
+	}
+	if req.URL.Scheme == "http" && loc.Scheme == "https" && strings.EqualFold(loc.Hostname(), req.URL.Hostname()) {
+		return "https://" + loc.Host + strings.TrimSuffix(req.URL.Path, "/"), nil
+	}
+	loc.RawQuery, loc.Fragment = "", ""
+	return base, &RedirectError{Location: loc.String()}
 }
 
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{32,256}$`)
