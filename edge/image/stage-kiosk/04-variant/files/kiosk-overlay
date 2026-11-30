@@ -1,0 +1,32 @@
+#!/bin/sh
+# Switch the read-only RAM overlay on or off for the next boot.
+# Usage: kiosk-overlay [status|on|off]
+set -eu
+CMDLINE=/boot/firmware/cmdline.txt
+OPT="overlayroot=tmpfs:recurse=0"
+
+state() { if grep -qw "overlayroot=[^ ]*" "$1"; then echo on; else echo off; fi; }
+
+case "${1:-status}" in
+status)
+	echo "now: $(state /proc/cmdline)"
+	echo "next boot: $(state "$CMDLINE")"
+	;;
+on|off)
+	[ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+	if findmnt -n -o OPTIONS /boot/firmware | grep -qw ro; then
+		mount -o remount,rw /boot/firmware
+	fi
+	line=$(sed -e 's/ *overlayroot=[^ ]*//g' "$CMDLINE" | head -n 1)
+	[ "$1" = on ] && line="$line $OPT"
+	printf '%s\n' "$line" > "$CMDLINE.new"
+	sync "$CMDLINE.new"
+	mv "$CMDLINE.new" "$CMDLINE"
+	sync
+	echo "next boot: $(state "$CMDLINE"). Reboot to apply."
+	;;
+*)
+	echo "usage: kiosk-overlay [status|on|off]" >&2
+	exit 2
+	;;
+esac

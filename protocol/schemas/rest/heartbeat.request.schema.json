@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/rest/heartbeat.request.schema.json",
+  "title": "Device heartbeat",
+  "description": "Body of POST /api/v1/devices/heartbeat (fallback when MQTT is down) and payload of MQTT kiosk/{uuid}/heartbeat.",
+  "type": "object",
+  "required": ["sent_at", "uptime_s", "software_version", "config_version"],
+  "properties": {
+    "sent_at": { "$ref": "../common.schema.json#/$defs/timestamp" },
+    "uptime_s": { "type": "integer", "minimum": 0 },
+    "software_version": { "$ref": "../common.schema.json#/$defs/software_version" },
+    "config_version": { "description": "Config version the device has applied. 0 = none yet.", "type": "integer", "minimum": 0 },
+    "displayed_image_version": { "description": "Absent until the first image is shown.", "$ref": "../common.schema.json#/$defs/image_version" },
+    "time_synced": { "type": "boolean" },
+    "wifi": {
+      "type": "object",
+      "properties": {
+        "ssid": { "type": "string", "maxLength": 32 },
+        "rssi_dbm": { "type": "integer", "minimum": -120, "maximum": 0 },
+        "channel": { "type": "integer", "minimum": 1, "maximum": 196 }
+      }
+    },
+    "mem_available_kb": { "type": "integer", "minimum": 0 },
+    "cpu_temp_c": { "type": "number" }
+  }
+}

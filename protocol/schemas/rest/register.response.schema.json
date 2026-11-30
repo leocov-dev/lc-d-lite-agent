@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/rest/register.response.schema.json",
+  "title": "POST /api/v1/devices/register 201 response",
+  "description": "Device-specific credentials and initial config. The device stores device_token on the config partition (atomic write) and never logs it. Re-registering the same UUID with a new pairing code revokes the previous token.",
+  "type": "object",
+  "required": ["device_uuid", "device_token", "api_base_url", "mqtt", "config", "server_time"],
+  "properties": {
+    "device_uuid": { "$ref": "../common.schema.json#/$defs/device_uuid" },
+    "device_token": {
+      "description": "Opaque bearer token. REST: 'Authorization: Bearer <token>'. MQTT: password. Server stores only a hash.",
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9_-]+$"
+    },
+    "api_base_url": { "description": "HTTPS base for later REST calls, e.g. https://kiosk.example.com/api/v1", "type": "string", "pattern": "^https://[^\\s]+/api/v1$" },
+    "mqtt": { "$ref": "../common.schema.json#/$defs/mqtt_connection" },
+    "config": { "$ref": "../common.schema.json#/$defs/device_config" },
+    "server_time": { "description": "Server clock. Lets the device sanity-check its own clock (see Spike 7).", "$ref": "../common.schema.json#/$defs/timestamp" }
+  }
+}

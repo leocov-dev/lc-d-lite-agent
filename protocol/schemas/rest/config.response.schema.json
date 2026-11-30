@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/rest/config.response.schema.json",
+  "title": "GET /api/v1/devices/config 200 response",
+  "description": "Current desired config plus the latest content pointer, so a reconnecting device catches up without replaying MQTT.",
+  "type": "object",
+  "required": ["config", "server_time"],
+  "properties": {
+    "config": { "$ref": "../common.schema.json#/$defs/device_config" },
+    "image": { "description": "Latest assigned image. Absent if nothing is assigned.", "$ref": "../mqtt/image-available.schema.json" },
+    "server_time": { "$ref": "../common.schema.json#/$defs/timestamp" }
+  }
+}

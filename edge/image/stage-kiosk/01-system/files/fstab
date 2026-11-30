@@ -1,0 +1,9 @@
+proc            /proc           proc    defaults          0       0
+BOOTDEV         /boot/firmware  vfat    defaults,BOOT_RO  0       2
+ROOTDEV         /               ext4    defaults,noatime  0       1
+# Writable config partition. Everything else is read-only (prod) or overlaid.
+DATADEV         /data           ext4    defaults,noatime,nodev,nosuid,noexec  0  2
+# Persistent state that must survive the read-only root.
+/data/nm-connections  /etc/NetworkManager/system-connections  none  bind,x-systemd.requires-mounts-for=/data  0  0
+/data/timesync        /var/lib/systemd/timesync               none  bind,x-systemd.requires-mounts-for=/data  0  0
+tmpfs           /tmp            tmpfs   nosuid,nodev,mode=1777,size=64M  0  0

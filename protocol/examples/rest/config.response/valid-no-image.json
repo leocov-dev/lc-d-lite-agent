@@ -1,0 +1,12 @@
+{
+  "config": {
+    "config_version": 3,
+    "device_name": "Lobby Display",
+    "heartbeat_interval_s": 60,
+    "timezone": "America/New_York",
+    "display": {
+      "rotation": 0
+    }
+  },
+  "server_time": "2026-11-28T15:00:00Z"
+}

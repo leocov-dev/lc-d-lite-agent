@@ -1,0 +1,73 @@
+# Device image (agent notes)
+
+Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](../../AGENTS.md). Phase 1 of the plan; design inputs in `.plan/zero-w-spike-results.md` (Spikes 6, 7).
+
+## Build
+
+- `build.sh dev|prod` clones pi-gen into `$KIOSK_IMAGE_WORK` (default `~/.cache/lc-display-cast-relay/image`) at a pinned commit, applies `patches/pi-gen.patch`, copies `stage-kiosk/` in, builds the portal (`make -C ../portal build-arm`), writes a pi-gen config from `config/common` + `config/<variant>`, runs pi-gen's `build-docker.sh`, then moves the image, `.info`, `.os.json` and build logs to `dist/image/<variant>/` (repo root, gitignored; replaced each run).
+- Work dir is outside the repo: the repo is on iCloud and its path has a space, which pi-gen rejects.
+- Stages: `stage0 stage1 stage-kiosk`. stage2 (Lite) is skipped; `stage-kiosk` adds only what the kiosk needs.
+- `patches/pi-gen.patch`: (1) third partition for `/data`; (2) `run_linux32` helper used by `bootstrap` and `on_chroot`, which skips `setarch linux32` when the kernel rejects it (colima on Apple silicon has no AArch32; qemu-arm does not need it). (3) disables `userconfig.service` (userconf-pi, installed by pi-gen's export stage after our stage) when `DISABLE_FIRST_BOOT_USER_RENAME=1`; otherwise it fails every boot (exit 127) and leaves the system `degraded`.
+- On an arm64 Mac pi-gen uses a native arm64 container and registers its own `qemu-arm` binfmt (privileged). Nothing to install in colima. Slow: everything armhf runs under qemu.
+- The config file holds the dev password (`PI_PASSWORD` from repo-root `.env`) and is kept outside the Docker build context, mounted read-only, deleted on exit. Never print it.
+- Dev SSH key: `KIOSK_SSH_PUBKEY` or `~/.ssh/id_ed25519.pub`.
+- Bump `PI_GEN_COMMIT` deliberately; re-check the patch applies.
+- A failed run leaves container `lcdcr-pigen-<variant>` behind. `CONTINUE=1 ./build.sh <variant>` reuses its work volume, skips `SKIP_STAGES` (default `stage0 stage1`), and rebuilds the rest with `CLEAN=1` from the previous stage's rootfs. Use it while fixing `stage-kiosk` or export failures. A plain run deletes the old container and starts clean.
+- Log: `./build.sh dev > ~/.cache/lc-display-cast-relay/image/build-dev.log 2>&1`. Progress is `Begin /pi-gen/...` lines; failure is `Build failed`. Full build ~30–60 min (colima 4 CPU / 6 GB).
+
+## Layout
+
+| Part | FS | Size | Mount |
+|---|---|---|---|
+| p1 | FAT32 `bootfs` | 512 MB | `/boot/firmware`, `ro` in prod, `rw` in dev |
+| p2 | ext4 `rootfs` | content + ~20% + 200 MB | `/`, lower layer of overlayroot in prod |
+| p3 | ext4 `kioskdata` | 64 MB | `/data`, `noatime,nodev,nosuid,noexec` |
+
+- Fixed sizes, no first-boot resize (`rpi-resize` masked, no `resize` in cmdline). Rest of the card is unallocated, left for a future A/B root.
+- p3 is made by the patched `export-image/prerun.sh` from the rootfs `/data` directory (`DATA_PART_SIZE_MB`, `DATA_PART_LABEL`). fstab uses PARTUUID (`DATADEV` → `<diskid>-03`).
+- `/data` skeleton: `nm-connections/` (0700), `timesync/clock` (owned by systemd-timesync, mtime = build time). The portal creates `device.json`, `identity/`, `provisioning/`.
+- Bind mounts: `/data/nm-connections` → `/etc/NetworkManager/system-connections`, `/data/timesync` → `/var/lib/systemd/timesync`.
+- `/tmp` tmpfs 64 MB. `/run` tmpfs (systemd). Journal volatile in prod; everything else written outside `/data` lands in the overlay's RAM upper layer.
+
+## Overlay
+
+- Prod cmdline: `overlayroot=tmpfs:recurse=0`. `recurse=0` is required; plain `overlayroot=tmpfs` makes `/data` RAM-only.
+- Dev: no overlay by default. Both variants ship `kiosk-overlay on|off|status`, which edits `/boot/firmware/cmdline.txt` directly (raspi-config cannot undo `:recurse=0`). Reboot to apply.
+- overlayroot is installed in both variants; export-image regenerates the initramfs for all kernels (v6 and v7).
+
+## Boot config
+
+- `config.txt`: stage1 default plus a `# --- kiosk ---` block: `arm_64bit=0`, `enable_uart=1`, `dtoverlay=disable-bt` (serial console on PL011, no Bluetooth), HDMI hotplug/mode 16, camera/DSI/audio off.
+- `cmdline.txt`: serial + tty1 console, `cfg80211.ieee80211_regdom=US`, `video=HDMI-A-1:1920x1080@60D` (KMS mode).
+- Kernels: `linux-image-rpi-v6` (Zero W) and `-v7` (Zero 2 W). v8 and all headers purged.
+
+## Services
+
+- Enabled: NetworkManager, systemd-timesyncd (drop-in `RequiresMountsFor=/var/lib/systemd/timesync`), systemd-time-wait-sync, kiosk-portal.
+- Masked: lightdm, accounts-daemon, avahi, bluetooth, hciuart, packagekit, udisks2, rpcbind, nfs-blkmap, cloud-init*, cron, apt-daily*, man-db.timer, e2scrub*, fstrim.timer, rpi-resize*, dphys-swapfile, rpi-eeprom-update, ModemManager (pulled in by network-manager; no modem). Masking a unit that is not installed is harmless.
+- `systemd-remount-fs` drop-in: skipped when `/media/root-ro` is a mount point (overlay on). It cannot remount overlayroot's `/` ("No changes allowed in reconfigure") and would leave the system degraded.
+- NetworkManager: `wifi.scan-rand-mac-address=no`, so wlan0 shows its real MAC while scanning. The portal reads it at start for the `Kiosk-Setup-XXXX` suffix; with randomisation the SSID changed every boot.
+- NetworkManager: keyfile plugin only, Wi-Fi enabled in `NetworkManager.state`. `netplan.io` stays installed (RPi's `network-manager` depends on it; purging it removes NM) but `/etc/netplan` is empty, so its generator renders nothing.
+- No swap.
+- Presets: `/etc/systemd/system-preset/00-kiosk.preset` is `disable *`. Prod's machine-id is empty and the root is a RAM overlay, so every boot is a systemd first boot and runs `preset-all` (enable-only). Without the file it enabled systemd-networkd, networkd-wait-online, ssh.socket, rsync, paxctld and userconfig on every boot (seen on hardware). Enable units explicitly in the stage scripts, never via presets.
+
+## Owner access (both variants)
+
+Home OSS project: the owner must be able to get in, debug and maintain the Pi. Do not lock it down without asking.
+
+- User `admin` (sudo, adm, netdev, video, systemd-journal). Tools: `openssh-server sudo less curl htop strace`.
+- Console and serial login with a password. Prod default `admin` / `kiosk` (published; `KIOSK_DEFAULT_PASSWORD` overrides at build). Dev uses `PI_PASSWORD` from `.env`.
+- `kiosk-admin-password.service` (before getty and ssh): if `/data/admin/password-hash` holds a crypt(3) hash (`$...`), `usermod -p` applies it each boot (in prod the change lives in the RAM overlay, so it is reapplied every boot). Interface for the backend to push the primary admin's password after adoption (not built yet; Phase 4).
+- SSH: key-only, `AllowUsers admin`, root login off (`/etc/ssh/sshd_config.d/90-kiosk.conf`). Authorized keys: `~/.ssh/authorized_keys` and `/data/ssh/authorized_keys` (written by the setup portal's optional SSH key field). Without a key nobody can log in over SSH.
+- Host key: `/data/ssh/ssh_host_ed25519_key`, made on first boot by `kiosk-ssh-keygen.service`, so the fingerprint survives reboots and the read-only root. None in the image. `sshswitch`, `regenerate_ssh_host_keys` and Debian's `sshd-keygen` masked (transient machine-id in prod makes every boot a first boot).
+- `sudo kiosk-overlay off` + reboot makes the prod root writable for maintenance (e.g. `apt upgrade`); `on` + reboot restores read-only.
+
+## Variants
+
+- Dev: overlay off, `/boot/firmware` rw, build-time SSH key (`KIOSK_SSH_PUBKEY` or `~/.ssh/id_ed25519.pub`) in `~admin/.ssh`, passwordless sudo, persistent debug journal.
+- Prod: overlay on, `/boot/firmware` ro, sudo asks for the password, journal in RAM, `quiet loglevel=3`.
+
+## Open
+
+- Transient machine-id in prod (read-only root): every boot is a first boot (see Presets) and the journal's machine ID changes per boot. Device identity is the UUID in `/data`, so fine for now. `kiosk-overlay off` boots commit a machine-id to the real root, after which prod boots are no longer first boots. Option: persist one per device in `/data`.
+- Factory reset and recovery button need image-level support (later).

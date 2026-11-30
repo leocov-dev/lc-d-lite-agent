@@ -1,0 +1,17 @@
+[Unit]
+Description=Kiosk setup portal (commissioning)
+After=NetworkManager.service
+Wants=NetworkManager.service
+# State and NM keyfiles live on the config partition.
+RequiresMountsFor=/data /etc/NetworkManager/system-connections
+# Only until commissioning completes. Independent of the agent and renderer.
+ConditionPathExists=!/data/provisioning/complete
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/kiosk-portal
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

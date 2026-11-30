@@ -1,0 +1,9 @@
+{
+  "device_uuid": "a3c52f5e-8d71-4c4b-a901-2e3c6a7f8901",
+  "device_name": "Lobby",
+  "hardware_model": "raspberry-pi-zero-w",
+  "software_version": "0.2.0",
+  "capabilities": { "display_width": 1920, "display_height": 1080, "wifi": true, "hdr": false },
+  "pairing_code": "ABCD-1234",
+  "future_field": "readers ignore fields they do not know"
+}

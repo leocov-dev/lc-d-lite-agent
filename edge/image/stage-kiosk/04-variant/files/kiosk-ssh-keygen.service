@@ -1,0 +1,13 @@
+[Unit]
+Description=Generate SSH host keys on /data (once per card)
+RequiresMountsFor=/data
+Before=ssh.service
+ConditionPathExists=!/data/ssh/ssh_host_ed25519_key
+
+[Service]
+Type=oneshot
+ExecStart=/bin/mkdir -p -m 0755 /data/ssh
+ExecStart=/usr/bin/ssh-keygen -q -t ed25519 -N "" -C "" -f /data/ssh/ssh_host_ed25519_key
+
+[Install]
+WantedBy=multi-user.target

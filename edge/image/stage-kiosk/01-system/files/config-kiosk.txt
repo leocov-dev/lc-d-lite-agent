@@ -1,0 +1,17 @@
+
+# --- kiosk ---
+# 32-bit kernels only (v6 on Zero W, v7 on Zero 2 W).
+arm_64bit=0
+# Serial console on GPIO14/15. disable-bt moves it to the PL011 UART and
+# turns off Bluetooth, which the kiosk does not use.
+enable_uart=1
+dtoverlay=disable-bt
+# HDMI 1920x1080@60 even when the display is off or connected late.
+# KMS mode comes from video= in cmdline.txt; these cover the firmware stage.
+hdmi_force_hotplug=1
+hdmi_group=1
+hdmi_mode=16
+# No camera or DSI panel on a kiosk.
+camera_auto_detect=0
+display_auto_detect=0
+dtparam=audio=off

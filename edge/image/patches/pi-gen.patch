@@ -1,0 +1,108 @@
+diff --git a/export-image/01-user-rename/01-run.sh b/export-image/01-user-rename/01-run.sh
+index aa5dd94..032ef1e 100755
+--- a/export-image/01-user-rename/01-run.sh
++++ b/export-image/01-user-rename/01-run.sh
+@@ -6,4 +6,9 @@ if [[ "${DISABLE_FIRST_BOOT_USER_RENAME}" == "0" ]]; then
+ 	EOF
+ else
+ 	rm -f "${ROOTFS_DIR}/etc/xdg/autostart/piwiz.desktop"
++	# Kiosk: the first-boot rename dialog has no use without rename and
++	# fails on the console-less image.
++	on_chroot <<- EOF
++		systemctl disable userconfig.service
++	EOF
+ fi
+diff --git a/export-image/04-set-partuuid/00-run.sh b/export-image/04-set-partuuid/00-run.sh
+index 99500f3..c8a0d67 100755
+--- a/export-image/04-set-partuuid/00-run.sh
++++ b/export-image/04-set-partuuid/00-run.sh
+@@ -9,5 +9,6 @@ ROOT_PARTUUID="${IMGID}-02"
+ 
+ sed -i "s/BOOTDEV/PARTUUID=${BOOT_PARTUUID}/" "${ROOTFS_DIR}/etc/fstab"
+ sed -i "s/ROOTDEV/PARTUUID=${ROOT_PARTUUID}/" "${ROOTFS_DIR}/etc/fstab"
++sed -i "s/DATADEV/PARTUUID=${IMGID}-03/" "${ROOTFS_DIR}/etc/fstab"
+ 
+ sed -i "s/ROOTDEV/PARTUUID=${ROOT_PARTUUID}/" "${ROOTFS_DIR}/boot/firmware/cmdline.txt"
+diff --git a/export-image/prerun.sh b/export-image/prerun.sh
+index 6cf8a4d..32f0ff0 100755
+--- a/export-image/prerun.sh
++++ b/export-image/prerun.sh
+@@ -26,11 +26,23 @@ ROOT_PART_START=$((BOOT_PART_START + BOOT_PART_SIZE))
+ ROOT_PART_SIZE=$(((ROOT_SIZE + ROOT_MARGIN + ALIGN  - 1) / ALIGN * ALIGN))
+ IMG_SIZE=$((BOOT_PART_START + BOOT_PART_SIZE + ROOT_PART_SIZE))
+ 
++# Optional third partition (ext4, label DATA_PART_LABEL) filled from the
++# rootfs's /data directory. Root does not grow on first boot when it is used.
++DATA_PART_SIZE=0
++if [ -n "${DATA_PART_SIZE_MB:-}" ]; then
++	DATA_PART_START=$((ROOT_PART_START + ROOT_PART_SIZE))
++	DATA_PART_SIZE=$(((DATA_PART_SIZE_MB * 1024 * 1024 + ALIGN - 1) / ALIGN * ALIGN))
++	IMG_SIZE=$((IMG_SIZE + DATA_PART_SIZE))
++fi
++
+ truncate -s "${IMG_SIZE}" "${IMG_FILE}"
+ 
+ parted --script "${IMG_FILE}" mklabel msdos
+ parted --script "${IMG_FILE}" unit B mkpart primary fat32 "${BOOT_PART_START}" "$((BOOT_PART_START + BOOT_PART_SIZE - 1))"
+ parted --script "${IMG_FILE}" unit B mkpart primary ext4 "${ROOT_PART_START}" "$((ROOT_PART_START + ROOT_PART_SIZE - 1))"
++if [ "${DATA_PART_SIZE}" -gt 0 ]; then
++	parted --script "${IMG_FILE}" unit B mkpart primary ext4 "${DATA_PART_START}" "$((DATA_PART_START + DATA_PART_SIZE - 1))"
++fi
+ # parted >= 3.7 leaves the MBR boot code zeroed, and parted <= 3.6 (as used by
+ # the first-boot resize) then rewrites the MBR with a new disk ID, breaking
+ # PARTUUID. Any non-zero first byte avoids that, so write a minimal x86 stub
+@@ -89,6 +101,13 @@ fi
+ if [ -d "${STAGING}/var/cache/apt/archives" ]; then
+ 	find "${STAGING}/var/cache/apt/archives" -mindepth 1 -delete
+ fi
++if [ "${DATA_PART_SIZE}" -gt 0 ]; then
++	# Fully initialise inode tables and journal now so first boot does not.
++	mke2fs -q -t ext4 -L "${DATA_PART_LABEL:-data}" -O "$ROOT_FEATURES" \
++		-E lazy_itable_init=0,lazy_journal_init=0 \
++		-d "${STAGING}/data" "${LOOP_DEV}p3" > /dev/null
++	find "${STAGING}/data" -mindepth 1 -delete
++fi
+ mke2fs -q -t ext4 -L rootfs -O "$ROOT_FEATURES" -d "${STAGING}" "$ROOT_DEV" > /dev/null
+ rm -rf "${STAGING}"
+ 
+diff --git a/scripts/common b/scripts/common
+index e1f5d8f..b08a95a 100644
+--- a/scripts/common
++++ b/scripts/common
+@@ -3,6 +3,18 @@ log (){
+ }
+ export -f log
+ 
++# Run "$@" with the linux32 personality where the kernel allows it. arm64
++# hosts without AArch32 (Apple silicon, colima) reject it; armhf under
++# qemu-arm does not need it.
++run_linux32() {
++	if setarch linux32 true 2>/dev/null; then
++		setarch linux32 "$@"
++	else
++		"$@"
++	fi
++}
++export -f run_linux32
++
+ bootstrap(){
+ 	local BOOTSTRAP_CMD=debootstrap
+ 	local BOOTSTRAP_ARGS=()
+@@ -17,7 +29,7 @@ bootstrap(){
+ 	BOOTSTRAP_ARGS+=("$@")
+ 	printf -v BOOTSTRAP_STR '%q ' "${BOOTSTRAP_ARGS[@]}"
+ 
+-	setarch linux32 capsh $CAPSH_ARG -- -c "'${BOOTSTRAP_CMD}' $BOOTSTRAP_STR" || true
++	run_linux32 capsh $CAPSH_ARG -- -c "'${BOOTSTRAP_CMD}' $BOOTSTRAP_STR" || true
+ 	
+ 	# https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1050719
+ 	rm -f wget-log*
+@@ -103,7 +115,7 @@ on_chroot() {
+ 		mount -t tmpfs  tmpfs "${ROOTFS_DIR}/tmp"
+ 	fi
+ 
+-	setarch linux32 capsh $CAPSH_ARG "--chroot=${ROOTFS_DIR}/" -- -e "$@"
++	run_linux32 capsh $CAPSH_ARG "--chroot=${ROOTFS_DIR}/" -- -e "$@"
+ }
+ export -f on_chroot
+ 

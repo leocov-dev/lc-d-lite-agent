@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/common.schema.json",
+  "title": "Shared definitions",
+  "$defs": {
+    "device_uuid": {
+      "description": "Device identity. UUID v4, lowercase. Not a secret and never a credential.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "device_name": {
+      "description": "Human-readable kiosk name, e.g. 'Lobby Display'.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "hardware_model": {
+      "description": "Board model. Zero W and Zero 2 W are equivalent for this project; report the actual board.",
+      "type": "string",
+      "enum": ["raspberry-pi-zero-w", "raspberry-pi-zero-2-w"]
+    },
+    "software_version": {
+      "description": "Semantic version of the device software.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"
+    },
+    "timestamp": {
+      "description": "RFC 3339 UTC timestamp.",
+      "type": "string",
+      "format": "date-time"
+    },
+    "sha256": {
+      "description": "Lowercase hex SHA-256 digest.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "image_version": {
+      "description": "Monotonic content version assigned by the server. Higher is newer.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "config_version": {
+      "description": "Monotonic device configuration version assigned by the server.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "capabilities": {
+      "type": "object",
+      "required": ["display_width", "display_height", "wifi"],
+      "properties": {
+        "display_width": { "type": "integer", "minimum": 1, "maximum": 7680 },
+        "display_height": { "type": "integer", "minimum": 1, "maximum": 4320 },
+        "wifi": { "type": "boolean" },
+        "pixel_formats": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["rgb565", "xrgb8888"] },
+          "uniqueItems": true
+        }
+      }
+    },
+    "device_config": {
+      "description": "Desired configuration the server holds for a device. Returned at registration and by GET /devices/config.",
+      "type": "object",
+      "required": ["config_version", "device_name", "heartbeat_interval_s"],
+      "properties": {
+        "config_version": { "$ref": "#/$defs/config_version" },
+        "device_name": { "$ref": "#/$defs/device_name" },
+        "heartbeat_interval_s": { "type": "integer", "minimum": 15, "maximum": 3600 },
+        "timezone": { "description": "IANA zone, e.g. 'America/New_York'.", "type": "string", "maxLength": 64 },
+        "display": {
+          "type": "object",
+          "properties": {
+            "rotation": { "type": "integer", "enum": [0, 90, 180, 270] }
+          }
+        }
+      }
+    },
+    "mqtt_connection": {
+      "description": "How the device connects to the broker. Username is the device UUID; password is the device token.",
+      "type": "object",
+      "required": ["url", "username", "client_id", "topic_prefix"],
+      "properties": {
+        "url": { "type": "string", "pattern": "^mqtts://[^\\s/]+(:[0-9]{1,5})?$" },
+        "username": { "$ref": "#/$defs/device_uuid" },
+        "client_id": { "description": "The device UUID. Longer than MQTT 3.1.1's guaranteed 23 chars; Aedes and Mosquitto accept it.", "type": "string", "minLength": 1, "maxLength": 64 },
+        "topic_prefix": { "type": "string", "pattern": "^kiosk/[0-9a-f-]{36}$" }
+      }
+    }
+  }
+}

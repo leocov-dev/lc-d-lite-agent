@@ -1,0 +1,9 @@
+{
+  "command_id": "7d1e5f0a-3c2b-4a19-8e6d-2f4b9c8a7e10",
+  "type": "identify",
+  "issued_at": "2026-11-28T15:00:00Z",
+  "expires_at": "2026-11-28T15:05:00Z",
+  "params": {
+    "duration_s": 30
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/rest/error.schema.json",
+  "title": "Error response (all endpoints, 4xx/5xx)",
+  "type": "object",
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "validation_failed",
+            "unauthorized",
+            "device_revoked",
+            "pairing_code_invalid",
+            "pairing_code_expired",
+            "pairing_code_used",
+            "rate_limited",
+            "not_found",
+            "server_error"
+          ]
+        },
+        "message": { "description": "Human-readable; the portal may show it to the installer.", "type": "string", "maxLength": 300 },
+        "retry_after_s": { "description": "Set with rate_limited.", "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

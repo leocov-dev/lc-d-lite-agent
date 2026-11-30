@@ -1,0 +1,40 @@
+{
+  "name": "@lcdcr/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Management server: device registry, pairing, REST API.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "start": "node dist/src/main.js",
+    "dev": "tsc -p tsconfig.json && node --enable-source-maps dist/src/main.js",
+    "test": "npm run build && node --enable-source-maps --test --test-concurrency=1 'dist/test/**/*.test.js'",
+    "test:pg": "TEST_POSTGRES_URL=${TEST_POSTGRES_URL:-postgres://lcdcr:lcdcr@127.0.0.1:55433/lcdcr_test} npm test",
+    "pg:up": "docker compose -f ../../localdev/compose.yml up -d --wait postgres",
+    "pg:down": "docker compose -f ../../localdev/compose.yml stop postgres"
+  },
+  "dependencies": {
+    "@nestjs/common": "12.6.3",
+    "@nestjs/core": "12.6.3",
+    "@nestjs/platform-express": "12.6.3",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
+    "better-sqlite3": "13.2.0",
+    "kysely": "0.29.9",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "supertest": "7.3.2",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/rest/register.request.schema.json",
+  "title": "POST /api/v1/devices/register request",
+  "description": "Sent by the portal during commissioning. HTTPS with certificate verification only. The pairing code must never be logged.",
+  "type": "object",
+  "required": ["device_uuid", "device_name", "hardware_model", "software_version", "capabilities", "pairing_code"],
+  "properties": {
+    "device_uuid": { "$ref": "../common.schema.json#/$defs/device_uuid" },
+    "device_name": { "$ref": "../common.schema.json#/$defs/device_name" },
+    "hardware_model": { "$ref": "../common.schema.json#/$defs/hardware_model" },
+    "software_version": { "$ref": "../common.schema.json#/$defs/software_version" },
+    "capabilities": { "$ref": "../common.schema.json#/$defs/capabilities" },
+    "pairing_code": {
+      "description": "8 Crockford base32 characters, optionally split 4-4 with a hyphen. Case-insensitive; the server normalizes.",
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{4}-?[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{4}$"
+    }
+  }
+}

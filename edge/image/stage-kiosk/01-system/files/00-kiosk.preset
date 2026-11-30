@@ -1,0 +1,8 @@
+# Kiosk: no unit is enabled by preset. Units are enabled explicitly at
+# image build time (stage-kiosk) or by their Debian package scripts.
+#
+# Prod's /etc/machine-id is empty and the root is a RAM overlay, so systemd
+# treats every boot as the first boot and runs "preset-all" (enable-only),
+# which would otherwise turn on systemd-networkd, networkd-wait-online,
+# ssh.socket, userconfig and others next to NetworkManager.
+disable *

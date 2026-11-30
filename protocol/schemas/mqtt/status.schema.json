@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lcdcr.invalid/protocol/v1/mqtt/status.schema.json",
+  "title": "kiosk/{uuid}/status (device -> server, QoS 1, retained)",
+  "description": "Published as 'online' after connecting. Registered as the MQTT last will with state 'offline' (no 'since' known by the broker, so the server stamps receipt time).",
+  "type": "object",
+  "required": ["state"],
+  "properties": {
+    "state": { "type": "string", "enum": ["online", "offline"] },
+    "since": { "$ref": "../common.schema.json#/$defs/timestamp" },
+    "software_version": { "$ref": "../common.schema.json#/$defs/software_version" }
+  }
+}
