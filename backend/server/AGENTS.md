@@ -30,7 +30,7 @@ Production TLS is terminated by a reverse proxy in front of the server; set `TRU
 - `Dockerfile` here, build context is the repo root (copies `protocol/schemas`; `.dockerignore` at the root whitelists only what the image needs). Both stages run on the target platform: `better-sqlite3` has no prebuilt for this Node ABI and compiles (python3, make, g++ in the build stage only).
 - Image env defaults: `NODE_ENV=production`, `SQLITE_PATH=/data/lcdcr.sqlite`, `PROTOCOL_SCHEMAS_DIR=/app/protocol/schemas`. Runs as `node`; healthcheck hits `/api/v1/health`.
 - CI: `.github/workflows/server-image.yml` pushes `ghcr.io/leocov-dev/lc-display-cast-relay-server` (`latest`, `sha-<short>`) for amd64 + arm64 on pushes to `main` touching the server or schemas. The repo is private; the package is set public by hand on GitHub so hosts pull without credentials.
-- Test deployment: a stack on the homelab host `dante` (lc-homelab repo, `stacks-dante/`), behind Traefik with a real certificate. Hostnames live there, not here.
+- Test deployment: a stack on the homelab host `dante` (lc-homelab repo, `stacks-dante/`), behind Traefik with a real certificate. Hostnames live there, not here. MQTT: Traefik TCP entrypoint on 8883 terminates TLS (HostSNI) and forwards to container port 1883; entrypoint `readTimeout` raised to 300 s so idle sessions survive (verified: 150 s idle, no drop).
 
 ## MQTT (as built)
 - Embedded Aedes 1.x, in-memory persistence. On startup: all devices marked offline (no session survives a restart), then retained `metadata` republished from the DB for every unrevoked device. Devices fetch `GET /devices/config` after each connect anyway.
