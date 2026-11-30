@@ -39,6 +39,11 @@ make -C "$REPO/edge/portal" build-arm
 cp "$REPO/edge/portal/out/kiosk-portal" "$PI_GEN/stage-kiosk/03-portal/files/"
 cp "$REPO/edge/portal/deploy/kiosk-portal.service" "$PI_GEN/stage-kiosk/03-portal/files/"
 
+# Agent binary and unit.
+make -C "$REPO/edge/agent" build-arm
+cp "$REPO/edge/agent/out/kiosk-agent" "$PI_GEN/stage-kiosk/05-agent/files/"
+cp "$REPO/edge/agent/deploy/kiosk-agent.service" "$PI_GEN/stage-kiosk/05-agent/files/"
+
 # Config. Holds the dev password. .dockerignore keeps it out of the pi-gen
 # Docker image; it is bind-mounted into the container instead. (Not -c: its
 # path rewrite needs GNU sed.)

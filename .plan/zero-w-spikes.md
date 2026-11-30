@@ -85,8 +85,8 @@ Goal: can the Zero W's 2.4 GHz Wi-Fi and CPU keep up with the image path and MQT
   - [ ] `mosquitto_pub`/`mosquitto_sub` on the Zero W: connect time, round-trip latency
   - [ ] Idle memory of a long-lived MQTT client process
   - [ ] Reconnect time after Wi-Fi drop
-- [ ] Evaluate MQTT client library options for C++ (Paho C++, mosquitto lib) by binary size and RSS
-- [ ] HTTPS client library options (libcurl, others) by binary size and RSS
+- [ ] Evaluate MQTT client library options for Go (`paho.mqtt.golang` chosen for the agent) by binary size and RSS
+- [ ] HTTPS client: Go `net/http` (stdlib), measure RSS
 
 Decides: update interval, client libraries, whether TLS session reuse matters.
 

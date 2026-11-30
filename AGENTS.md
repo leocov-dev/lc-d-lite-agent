@@ -4,7 +4,7 @@ Agent-facing notes for this repo. Human overview is in [README.md](README.md).
 
 ## Status
 
-Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/portal` exclusive AP-only mode built and commissioned the Zero 2 W end to end; `edge/image` builds dev and prod images (pi-gen in Docker, `edge/image/build.sh`), prod image passed the first milestone on the Zero 2 W (commissioning, reboot into read-only root, `/data` and Wi-Fi persist, no root writes, SSH/serial owner access, `kiosk-overlay` round trip); `backend/server` embedded MQTT broker (Aedes: device auth, ACLs, online/offline, heartbeats, events, commands, config metadata) built and tested, MQTT over TLS through a TCP TLS proxy verified end to end; agent and renderer not started. Hardware spike results in `.plan/zero-w-spike-results.md`. Source of truth: `.plan/raspberry_pi_zero_w_kiosk_project_plan.md`. Read it before making design decisions. Do not contradict its settled decisions without asking.
+Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/portal` exclusive AP-only mode built and commissioned the Zero 2 W end to end; `edge/image` builds dev and prod images (pi-gen in Docker, `edge/image/build.sh`), prod image passed the first milestone on the Zero 2 W (commissioning, reboot into read-only root, `/data` and Wi-Fi persist, no root writes, SSH/serial owner access, `kiosk-overlay` round trip); `backend/server` embedded MQTT broker (Aedes: device auth, ACLs, online/offline, heartbeats, events, commands, config metadata) built and tested, MQTT over TLS through a TCP TLS proxy verified end to end; `edge/agent` (Go) built, verified on the Zero 2 W over TLS (not yet from a built image); renderer not started. Hardware spike results in `.plan/zero-w-spike-results.md`. Source of truth: `.plan/raspberry_pi_zero_w_kiosk_project_plan.md`. Read it before making design decisions. Do not contradict its settled decisions without asking.
 
 ## Architecture summary
 
@@ -14,9 +14,9 @@ Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/
 - **Wi-Fi:** NetworkManager. Setup AP runs in exclusive AP-only mode (radio is AP or client, not both).
 - **Identity:** UUID v4 generated on first boot (not a secret). Auth via a revocable device token issued after one-time pairing code (no key pair, no mTLS).
 - **Comms:** MQTT over TLS for commands/status/notifications. HTTPS for PNG download and config. Never send images over MQTT.
-- **Image path:** MQTT image-available (version, URL, size, SHA-256) → HTTPS download into RAM → verify → libpng decode → back buffer → swap → report version.
+- **Image path:** MQTT image-available (version, URL, size, SHA-256) → HTTPS download into RAM → verify → PNG decode → back buffer → swap → report version.
 - **Filesystem:** read-only root and boot. Small writable config area only (device.json, NM profile, identity keys, provisioning state). Images, logs, temp files in RAM. Config writes: temp file, flush, atomic rename.
-- **Device software:** C++ (device manager + image manager, may be one process), separate display renderer (fb or DRM/KMS), separate provisioning portal (Go), systemd.
+- **Device software:** Go throughout: agent (device manager + image manager, one process), separate display renderer (DRM/KMS), separate provisioning portal, systemd.
 - **Server:** device registry, pairing codes, MQTT broker, image hosting, plus website-management subsystem (Chromium + Playwright persistent contexts, one isolated profile per website connection, capture to PNG, assign to kiosks/groups).
 
 ## Rules from the plan
@@ -60,6 +60,7 @@ First milestone: commissioning flow works on real Zero W hardware (portal, Wi-Fi
 - Portal: custom Go service.
 - Recovery (deferred, not built; the owner decides when): no outage timer and no reset button. A device that cannot join its saved network at power-up starts setup mode (recommissioning) and keeps watching for the saved network; while running it retries forever. Server outages never trigger setup mode. Full wipe is reflashing.
 - Machine-id: one per device, created on first startup and kept in `/data/machine-id` (initramfs hook); no reset command, deleting the file gives a new one.
+- Edge language: Go for all edge code (portal, agent, renderer; decided 2026-11-30). Static `CGO_ENABLED=0 GOARCH=arm GOARM=6` builds. **No cgo without asking the owner first**, and only when there is no alternative. PNG via `image/png` (whole image in memory and slower decode are accepted). C/C++ only in `edge/spikes/`.
 - Display: DRM/KMS (vc4), two dumb buffers with page flips, XRGB8888; decode row by row into the back buffer and flip only after a full decode. Not `/dev/fb0` (16 bpp, no flip). Spikes 2+3 in `.plan/zero-w-spike-results.md`.
 - Wi-Fi: exclusive AP-only setup mode. Concurrent AP + client (virtual `uap0`) is not implemented for now; revisit only if the phone drop during validation is a real problem.
 - TLS: terminated by a reverse proxy with a publicly trusted cert. Server runs plain HTTP behind it (`TRUST_PROXY`). No custom CA on devices. End-to-end HTTPS commissioning verified against a real proxy deployment.
@@ -75,8 +76,8 @@ PNG throughput on an original Zero W (Zero 2 W measured), boot join window lengt
 edge/               Runs on the Zero W
   image/            OS image build (pi-gen), read-only setup, systemd units
   portal/           Provisioning captive portal (Go, `make test`, `make build-arm`)
-  agent/            Device agent, C++ (device manager + image manager)
-  renderer/         Display renderer, C++ (fb or DRM/KMS)
+  agent/            Device agent, Go (device manager + image manager)
+  renderer/         Display renderer, Go (DRM/KMS)
   spikes/           Throwaway hardware spikes (see .plan/zero-w-spikes.md)
 backend/            Runs off-device
   server/           Management server (registry, pairing, MQTT, image hosting, admin UI)

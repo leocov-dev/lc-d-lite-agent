@@ -71,7 +71,7 @@ data, logs, and downloaded images are held in RAM.
 
   Messaging and commands              MQTT over TLS
 
-  Application                         Custom C++ utility
+  Application                         Custom Go utilities
 
   Service management                  systemd
 
@@ -425,7 +425,7 @@ area.
     and SHA-256 checksum.
 3.  Device downloads the PNG over HTTPS into RAM.
 4.  Device validates file size and checksum.
-5.  Device decodes the PNG using `libpng`.
+5.  Device decodes the PNG (Go `image/png`).
 6.  Device converts the decoded image into the display pixel format.
 7.  Device renders into a back buffer.
 8.  Display switches to the new buffer only after successful validation
@@ -533,22 +533,22 @@ but does not eliminate all storage failure modes.
   -----------------------------------------------------------------------
   Component               Suggested technology    Responsibility
   ----------------------- ----------------------- -----------------------
-  Provisioning portal     Python or Go            Captive portal, form
+  Provisioning portal     Go                      Captive portal, form
                                                   handling, setup
                                                   workflow
 
   Wi-Fi management        NetworkManager          Access point and client
                                                   connections
 
-  Device manager          C++                     Registration, MQTT,
+  Device manager          Go                      Registration, MQTT,
                                                   commands, heartbeats
 
-  Image manager           C++ and libpng          HTTPS downloads,
+  Image manager           Go (`image/png`)        HTTPS downloads,
                                                   validation, PNG
                                                   decoding
 
-  Display renderer        C++ with framebuffer or HDMI output and buffer
-                          DRM/KMS                 switching
+  Display renderer        Go with DRM/KMS         HDMI output and buffer
+                                                  switching
 
   Service management      systemd                 Startup ordering,
                                                   restart behavior,
@@ -556,8 +556,18 @@ but does not eliminate all storage failure modes.
   -----------------------------------------------------------------------
 
 For the initial version, the device manager and image manager can be
-combined into one C++ process to reduce complexity. Keep the
+combined into one Go process to reduce complexity. Keep the
 provisioning portal separate.
+
+Language (decided 2026-11-30): all edge code is Go, one language for
+the portal, agent and renderer. Static binaries with `CGO_ENABLED=0`
+(`GOARCH=arm GOARM=6`, runs on Zero W and Zero 2 W); cgo only with the
+owner's approval, when there is no alternative. TLS uses Go's
+`crypto/tls` with the OS trust store. PNG decoding uses `image/png`,
+which decodes the whole image into memory and may be slower than the
+libpng spike; both are accepted (512 MB RAM, ~313 MB free). Re-measure
+decode time on hardware before fixing the update interval. DRM/KMS via
+ioctls (`golang.org/x/sys/unix`), no libdrm.
 
 The display renderer can also be separate if that makes failures easier
 to isolate.
