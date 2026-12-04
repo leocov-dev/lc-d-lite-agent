@@ -1,6 +1,6 @@
 # Device image (agent notes)
 
-Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](../../AGENTS.md). Phase 1 of the plan; design inputs in `.plan/zero-w-spike-results.md` (Spikes 6, 7).
+Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](../../AGENTS.md). Design inputs in `.plan/zero-w-spike-results.md` (Spikes 6, 7).
 
 ## Build
 
@@ -43,7 +43,7 @@ Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](..
 
 ## Services
 
-- Enabled: NetworkManager, systemd-timesyncd (drop-in `RequiresMountsFor=/var/lib/systemd/timesync`), systemd-time-wait-sync, kiosk-portal, kiosk-agent.path (`stage-kiosk/05-agent`, static Go binary from `edge/agent`; the path unit starts `kiosk-agent.service` once `/data/provisioning/complete` exists, at boot or right after commissioning).
+- Enabled: NetworkManager, systemd-timesyncd (drop-in `RequiresMountsFor=/var/lib/systemd/timesync`), systemd-time-wait-sync, kiosk-portal. (Display and DAKboard registration services are not built yet.)
 - Masked: lightdm, accounts-daemon, avahi, bluetooth, hciuart, packagekit, udisks2, rpcbind, nfs-blkmap, cloud-init*, cron, apt-daily*, man-db.timer, e2scrub*, fstrim.timer, rpi-resize*, dphys-swapfile, rpi-eeprom-update, ModemManager (pulled in by network-manager; no modem). Masking a unit that is not installed is harmless.
 - `systemd-remount-fs` drop-in: skipped when `/media/root-ro` is a mount point (overlay on). It cannot remount overlayroot's `/` ("No changes allowed in reconfigure") and would leave the system degraded.
 - NetworkManager: `wifi.scan-rand-mac-address=no`, so wlan0 shows its real MAC while scanning. The portal reads it at start for the `Kiosk-Setup-XXXX` suffix; with randomisation the SSID changed every boot.
@@ -58,7 +58,7 @@ Home OSS project: the owner must be able to get in, debug and maintain the Pi. D
 
 - User `admin` (sudo, adm, netdev, video, systemd-journal). Tools: `openssh-server sudo less curl htop strace`.
 - Console and serial login with a password. Prod default `admin` / `kiosk` (published; `KIOSK_DEFAULT_PASSWORD` overrides at build). Dev uses `PI_PASSWORD` from `.env`.
-- `kiosk-admin-password.service` (before getty and ssh): if `/data/admin/password-hash` holds a crypt(3) hash (`$...`), `usermod -p` applies it each boot (in prod the change lives in the RAM overlay, so it is reapplied every boot). Interface for the backend to push the primary admin's password after adoption (not built yet; Phase 4).
+- `kiosk-admin-password.service` (before getty and ssh): if `/data/admin/password-hash` holds a crypt(3) hash (`$...`), `usermod -p` applies it each boot (in prod the change lives in the RAM overlay, so it is reapplied every boot). Interface for the on-device management portal to set the admin password (not built yet).
 - SSH: key-only, `AllowUsers admin`, root login off (`/etc/ssh/sshd_config.d/90-kiosk.conf`). Authorized keys: `~/.ssh/authorized_keys` and `/data/ssh/authorized_keys` (written by the setup portal's optional SSH key field). Without a key nobody can log in over SSH.
 - Host key: `/data/ssh/ssh_host_ed25519_key`, made on first boot by `kiosk-ssh-keygen.service`, so the fingerprint survives reboots and the read-only root. None in the image. `sshswitch`, `regenerate_ssh_host_keys` and Debian's `sshd-keygen` masked (transient machine-id in prod makes every boot a first boot).
 - `sudo kiosk-overlay off` + reboot makes the prod root writable for maintenance (e.g. `apt upgrade`); `on` + reboot restores read-only.

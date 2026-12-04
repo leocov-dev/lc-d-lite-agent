@@ -41,7 +41,7 @@ install -d -m 0755 "${ROOTFS_DIR}/var/lib/NetworkManager"
 printf '[main]\nNetworkingEnabled=true\nWirelessEnabled=true\n' > "${ROOTFS_DIR}/var/lib/NetworkManager/NetworkManager.state"
 install -d -m 0755 "${ROOTFS_DIR}/etc/NetworkManager/dnsmasq-shared.d"
 
-# Time sync: timesyncd waits for /data; agent orders After=time-sync.target.
+# Time sync: timesyncd waits for /data; services that need a clock order After=time-sync.target.
 install -D -m 0644 files/timesyncd-dropin/10-kiosk-data.conf \
 	"${ROOTFS_DIR}/etc/systemd/system/systemd-timesyncd.service.d/10-kiosk-data.conf"
 

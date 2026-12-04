@@ -1,10 +1,8 @@
 # Edge
 
-Software for the Raspberry Pi Zero W kiosk.
+Software for the Raspberry Pi Zero 2 W display.
 
 - [image](image/): device OS image
-- [portal](portal/): setup portal
-- [agent](agent/): kiosk agent
-- [renderer](renderer/): display output
+- [portal](portal/): Wi-Fi setup portal
 
 [AGENTS.md](AGENTS.md)

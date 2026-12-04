@@ -2,7 +2,9 @@
 
 Human overview: [README.md](README.md). Project-wide rules: [../../AGENTS.md](../../AGENTS.md).
 
-Scope: first-boot and recovery commissioning service. Separate from the agent and renderer. Phases 2 and 3 of the plan.
+Scope: first-boot and recovery commissioning service. Separate from the display and registration services.
+
+**Rework pending (dak-os-lite):** Wi-Fi, NM, state, timesync, sshkeys, captive DNS and the web shell stay. `internal/register` and the server URL / pairing code / device-name form fields target the deleted backend and will be replaced by DAKboard registration (see `.plan/dak-os-lite.md`). Sections below that mention the server, token or `device.json` describe the old behavior until then.
 
 ## Status
 - Milestone A (exclusive AP-only mode): built. Unit tests pass; end-to-end against the real server works on a Mac with `-dev-fake-network`. Hardware test 2026-11-28 on the Zero 2 W: iPhone joined `Kiosk-Setup-E236`, submitted form (HomeNet, open; server over http on the Mac LAN), registered in ~7 s (Wi-Fi join 6.4 s), `kiosk-wifi` promoted, AP and captive conf removed, portal exited 0, no secrets in journal. Reboot afterwards: came up on `kiosk-wifi`, marker kept, no AP or captive conf left, rerun exits "already complete". Not yet tested: WPA password network, wrong password, HTTPS.
@@ -62,5 +64,5 @@ After a failure the form is refilled from memory (name, SSID, server, SSH keys; 
 1. `make deploy` (installs binary + unit; does not enable).
 2. On the serial console: `sudo mkdir -p /data && sudo kiosk-portal` (add `-force` to rerun after success).
 3. Phone joins `Kiosk-Setup-XXXX`; portal sheet should open.
-4. Server must be reachable from the Wi-Fi the kiosk joins. For a Mac server: `ADMIN_TOKEN=x PAIRING_SECRET=y npm run dev` in `backend/server`, pairing code via `POST /api/v1/admin/pairing-codes`.
+4. Registration needs a server. The old backend is gone from this branch (see `main` history); until DAKboard registration lands, the registration step cannot complete end to end.
 5. Undo: `sudo rm -rf /data/identity /data/device.json /data/provisioning; nmcli con delete kiosk-wifi`.

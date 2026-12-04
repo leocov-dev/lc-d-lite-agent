@@ -39,11 +39,6 @@ make -C "$REPO/edge/portal" build-arm
 cp "$REPO/edge/portal/out/kiosk-portal" "$PI_GEN/stage-kiosk/03-portal/files/"
 cp "$REPO/edge/portal/deploy/kiosk-portal.service" "$PI_GEN/stage-kiosk/03-portal/files/"
 
-# Agent binary and unit.
-make -C "$REPO/edge/agent" build-arm
-cp "$REPO/edge/agent/out/kiosk-agent" "$PI_GEN/stage-kiosk/05-agent/files/"
-cp "$REPO/edge/agent/deploy/kiosk-agent.service" "$REPO/edge/agent/deploy/kiosk-agent.path" "$PI_GEN/stage-kiosk/05-agent/files/"
-
 # Config. Holds the dev password. .dockerignore keeps it out of the pi-gen
 # Docker image; it is bind-mounted into the container instead. (Not -c: its
 # path rewrite needs GNU sed.)
@@ -64,7 +59,7 @@ umask 077
 		printf 'PUBKEY_SSH_FIRST_USER=%q\n' "$PUBKEY"
 	else
 		# Published default for console/serial login (admin / kiosk). The
-		# management backend replaces it after adoption via
+		# on-device management portal can replace it via
 		# /data/admin/password-hash (see edge/image/AGENTS.md).
 		printf 'FIRST_USER_PASS=%q\n' "${KIOSK_DEFAULT_PASSWORD:-kiosk}"
 	fi

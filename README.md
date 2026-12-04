@@ -1,16 +1,17 @@
-# LC Display Cast Relay
+# LC Display Cast Relay: DAK OS Lite
 
-Low-cost HDMI kiosk on a Raspberry Pi Zero W. It shows full-screen 1920×1080 PNG images pushed from a remote management server. The server captures websites (via a headless browser) and relays them to the kiosks as images.
+A lightweight, read-only Raspberry Pi image for showing a [DAKboard](https://dakboard.com) display on low-power, low-memory devices like the Pi Zero 2 W. It replaces DAKboard's DAK OS and works with the DAKboard website.
 
-**Status:** Early development. The protocol and the server's device pairing API exist; the kiosk software does not yet.
+- Set up Wi-Fi from your phone through a captive portal (no IP address to look up).
+- Registers with DAKboard so it appears in your account.
+- Runs a minimal browser on a read-only system.
 
-The full plan is in [.plan/raspberry_pi_zero_w_kiosk_project_plan.md](.plan/raspberry_pi_zero_w_kiosk_project_plan.md).
+**Status:** Early development on branch `feature/dak-os-lite`. The Wi-Fi setup portal and image build work. The browser display and DAKboard registration are not built yet.
+
+Plan: [.plan/dak-os-lite.md](.plan/dak-os-lite.md)
 
 ## Folders
 
-- [edge](edge/): software for the kiosk device
-- [backend](backend/): management server and website capture
-- [protocol](protocol/): shared API and MQTT schemas
-- [localdev](localdev/): Docker Compose stack for local development
+- [edge](edge/): everything that runs on the device
 
 [AGENTS.md](AGENTS.md)

@@ -1,7 +1,0 @@
-# Docker build context is the repo root; send only what images need.
-*
-!backend/server/package.json
-!backend/server/package-lock.json
-!backend/server/tsconfig.json
-!backend/server/src
-!protocol/schemas

@@ -2,15 +2,14 @@
 
 Human overview: [README.md](README.md). Project-wide rules: [../AGENTS.md](../AGENTS.md).
 
-Everything that runs on the Zero W. Constraints apply to all units here: 512 MB RAM, single 2.4 GHz Wi-Fi radio, weak CPU, SD card wear.
+Everything that runs on the Pi Zero 2 W. Constraints apply to all units: 512 MB RAM, single 2.4 GHz Wi-Fi radio, weak CPU, SD card wear.
 
 ## Units
 - `image/`: builds the OS image that bundles the other units.
-- `portal/`: Go. Commissioning and recovery. Must stay independent of `agent/` and `renderer/`.
-- `agent/`: server communication and image download.
-- `renderer/`: HDMI output.
+- `portal/`: Go. Commissioning and recovery. Must stay independent of the display. Registration code inside targets the deleted backend and is being replaced (see its AGENTS.md).
+- Planned: `display/` (browser launch), `checkin/` (DAKboard check-in), `manage/` (on-device management portal).
 
 ## Rules
-- Kiosk is a display appliance. No browser, no website credentials or cookies.
+- Performance first: measure RAM and CPU before adding anything to the image.
 - Minimize SD writes. Runtime data in RAM.
-- Shared message schemas live in `../protocol/`. Do not duplicate them here.
+- No website credentials or cookies persisted on the device beyond what DAKboard registration needs.

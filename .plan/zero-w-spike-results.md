@@ -1,6 +1,6 @@
 # Zero W Spike Results
 
-Results for [zero-w-spikes.md](zero-w-spikes.md). One section per spike.
+Hardware measurements from the `main` branch spikes (Zero 2 W). The spike sources (`edge/spikes/`) and the PNG/DRM display spike (Spikes 2+3) belong to the old PNG-relay design; they live in `main` history and are kept here only as data. One section per spike.
 
 ## Spike 1: Baseline inventory
 
