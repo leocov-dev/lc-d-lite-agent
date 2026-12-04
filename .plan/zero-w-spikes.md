@@ -113,7 +113,7 @@ Goal: prove the commissioning network flow on the onboard radio. Do this over th
   - [ ] AP follows client when the router changes channel
   - [ ] Power save on vs off with both interfaces up
   - [ ] Fallback to AP-only when the concurrent AP fails to start
-  - [ ] Repeat on an original Zero W, and check `dmesg | grep brcmfmac` chip variant per board
+  - [ ] (Stretch, future) Repeat on an original Zero W, and check `dmesg | grep brcmfmac` chip variant per board
 
 Decides: portal design (scan before AP), recovery thresholds, whether NM alone is enough.
 

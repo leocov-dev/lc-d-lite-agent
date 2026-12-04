@@ -8,7 +8,7 @@ Early development: `protocol/` v1 and `backend/server` pairing API built. `edge/
 
 ## Architecture summary
 
-- **Kiosk device:** Raspberry Pi Zero W (512 MB RAM, 2.4 GHz Wi-Fi only), Raspberry Pi OS Lite 32-bit, HDMI 1920×1080. Zero W and Zero 2 W are treated as equivalent; "Zero W" in this repo means either board.
+- **Kiosk device:** Raspberry Pi Zero W (512 MB RAM, 2.4 GHz Wi-Fi only), Raspberry Pi OS Lite 32-bit, HDMI 1920×1080. Target is the Zero 2 W only (decided 2026-12-01). Original Zero W (ARM11) support is a future stretch goal; do not optimize or test for it. "Zero W" in this repo means the Zero 2 W unless stated.
 - **Kiosk is a display appliance.** It shows PNG snapshots. It does not run a browser, and stores no website credentials, cookies, or profiles.
 - **Modes:** commissioning (setup AP + captive portal, first boot/recovery only) and normal (Wi-Fi client, MQTT, HTTPS).
 - **Wi-Fi:** NetworkManager. Setup AP runs in exclusive AP-only mode (radio is AP or client, not both).
@@ -67,7 +67,7 @@ First milestone: commissioning flow works on real Zero W hardware (portal, Wi-Fi
 
 ## Open decisions
 
-PNG throughput on an original Zero W (Zero 2 W measured), boot join window length, app update mechanism, shared vs per-kiosk captures. See plan sections 15 and 17.
+Boot join window length, app update mechanism, shared vs per-kiosk captures. See plan sections 15 and 17.
 
 ## Repo layout
 

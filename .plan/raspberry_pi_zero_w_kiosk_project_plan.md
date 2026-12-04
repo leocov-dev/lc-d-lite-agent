@@ -96,9 +96,10 @@ data, logs, and downloaded images are held in RAM.
 
 ### Raspberry Pi Zero W
 
-**Assumption:** the Raspberry Pi Zero W and Zero 2 W are equivalent for
-this project. Either board may be used, and "Zero W" throughout this
-plan means either one.
+**Decision (2026-12-01):** the target is the Zero 2 W only. Original Zero W
+(single-core ARM11) support is a future stretch goal. "Zero W" throughout
+this plan means the Zero 2 W unless stated. The `GOARM=6` build keeps the
+original board possible, but it is not tested or tuned for.
 
 The Zero W provides:
 

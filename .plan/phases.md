@@ -26,7 +26,7 @@ Folder tags: `edge/image`, `edge/portal`, `edge/agent`, `edge/renderer`, `backen
   - [ ] Measure PNG download time, decode time, and display latency `edge/agent` `edge/renderer`
     - [x] Decode and display latency on Zero 2 W: 130-200 ms typical, ~450 ms worst case, end to end (Spikes 2+3)
     - [ ] Download time over Wi-Fi (Spike 4 skipped 2026-11-29; measure with the real agent in Phase 5)
-    - [ ] Repeat decode on an original Zero W (expect 2-4x slower)
+    - [ ] (Stretch, future) Repeat decode on an original Zero W (expect 2-4x slower)
   - [x] Confirm available RAM budget with OS running (313 MB of 424 MB available in normal mode)
 - [x] Draft v1 protocol
   - [x] Registration request and response `protocol`
