@@ -16,9 +16,9 @@ Display a DAKboard page on a Pi Zero 2 W (512 MB) with the best performance poss
 - **Display:** a browser renders the DAKboard `display_url` (a live public web page). This branch overrides the old "no browser" rule. Browser choice is open: Cog/WPE WebKit on DRM/KMS vs Chromium, decided by a measured spike.
 - **Filesystem:** read-only root and boot. Small writable `/data` only (Wi-Fi profiles, identity, DAKboard serial/id, settings). Browser profile, cache, logs and temp in RAM. Config writes: temp file, flush, atomic rename.
 - **Setup:** NetworkManager; captive portal in exclusive AP-only mode (radio is AP or client, not both). Registration should be automatic or near it, in or right after the portal.
-- **Registration (DAKboard):** device holds a DAKboard `serial` and `id`, checks in with `POST https://dakboard.com/api/2/devices/connect`, and receives `assigned` + `display_url` or `unassigned`. Details and unknowns in the plan. The exact link flow is to be captured together with the owner.
-- **Management portal:** planned on-device web UI (orientation, resolution, admin password, others).
-- **Language:** Go for all edge code. Static `CGO_ENABLED=0 GOARCH=arm GOARM=6` builds. **No cgo without asking the owner first**, only when there is no alternative.
+- **Registration (DAKboard), two levels:** Level 1 (build first): user enters a DAKboard private screen URL in the setup portal. Level 2 (after capture with the owner): device registers as a DAKboard device via `/link/DAKOS` and checks in with `POST https://dakboard.com/api/2/devices/connect`. Details in the plan.
+- **Management portal:** planned on-device web UI (orientation, resolution, screen schedule, screen URL, timezone, admin password, reboot), reached at `http://kiosk-xxxx.local` (mDNS).
+- **Language:** Go for all our edge code. The browser itself is a packaged C/C++ program (Cog/WPE or Chromium), launched by a Go service. Static `CGO_ENABLED=0 GOARCH=arm GOARM=6` builds. **No cgo without asking the owner first**, only when there is no alternative.
 - **Audience:** home OSS project for tinkerers and homelabbers. Devices stay enterable: user `admin`, console/serial password (default `kiosk`), key-only SSH with keys from the setup portal, `kiosk-overlay off` for maintenance. Details in `edge/image/AGENTS.md`.
 
 ## Rules
