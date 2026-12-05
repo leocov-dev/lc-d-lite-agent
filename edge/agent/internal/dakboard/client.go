@@ -38,7 +38,7 @@ type Report struct {
 	Serial       string
 	ID           string
 	IPAddrs      []string // all addresses, IPv4 first; DAKboard lists each one and links "View Device Settings" to the first
-	Release      string   // MAJOR.MM; DAKboard shows it as a two-decimal number
+	Release      string   // MAJOR.MM (from semver); DAKboard shows it as a two-decimal number
 	DeviceModel  string
 	MonitorModel string
 	WiFiStrength string // dBm, or "N/A" when not associated

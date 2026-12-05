@@ -33,7 +33,7 @@ make -C edge/portal test     # setup portal unit tests
 edge/image/build.sh dev      # build the dev image into dist/image/dev/
 ```
 
-Pushing a tag like `v0.02` builds the production image on GitHub and publishes it as a release.
+Every merge to `main` gets a new version and a draft GitHub release with the production image. Write commit messages as [Conventional Commits](https://www.conventionalcommits.org): `fix:` bumps the patch, `feat:` the minor, `feat!:` (or a `BREAKING CHANGE:` footer) the major. Publish the draft when it is ready.
 
 Both web pages run on a Mac without a Pi. See [edge/portal](edge/portal/) and [edge/agent](edge/agent/). To copy builds to a test Pi, put `PI_USER` and `PI_HOST` in `.env` and run `make deploy` in either folder.
 

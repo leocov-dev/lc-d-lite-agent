@@ -1,6 +1,6 @@
 # d-lite-agent build. Go version pinned in the repo mise.toml. No cgo.
-# VERSION is MAJOR.MM: DAKboard shows it as a two-decimal number.
-VERSION ?= 0.01
+# VERSION is semver (MAJOR.MINOR.PATCH); DAKboard gets MAJOR.MM (cmd/agent/release.go).
+VERSION ?= 0.0.0-dev
 GO      ?= mise exec -- go
 OUT     ?= out
 LDFLAGS := -s -w -X main.version=$(VERSION)

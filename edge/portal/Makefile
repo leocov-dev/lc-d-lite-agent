@@ -1,5 +1,5 @@
 # Portal build. Go version pinned in the repo mise.toml.
-VERSION ?= 0.1.0-dev
+VERSION ?= 0.0.0-dev
 GO      ?= mise exec -- go
 OUT     ?= out
 LDFLAGS := -s -w -X main.version=$(VERSION)

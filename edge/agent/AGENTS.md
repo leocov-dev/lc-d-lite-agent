@@ -8,7 +8,7 @@ Built, unit-tested (`make test`, `-race`) and run on the test Zero 2 W (old kios
 ## Stack
 - Go, pinned in repo `mise.toml`. Stdlib only, no cgo. `make build-arm` gives a static `CGO_ENABLED=0 GOARCH=arm GOARM=6` binary (~10 MB).
 - Module `lcdcr/edge/agent`. Binary and unit: `d-lite-agent`. Runs as root (port 80, `timedatectl`, `/data`, fbdev blank); the browser runs as `d-lite-display`.
-- `VERSION` is `MAJOR.MM` (DAKboard stores release as a two-decimal number). Non-matching builds report `0.00`.
+- `VERSION` is semver `MAJOR.MINOR.PATCH` (the release tag without `v`; default `0.0.0-dev`). Shown on the settings page and in the user agent. DAKboard stores `release` as a two-decimal number, so the agent sends `MAJOR.MM` (`cmd/agent/release.go`: minor zero-padded, patch dropped, `1.2.3` is `1.02`); other values (dev, pre-release, minor > 99) send `0.00`.
 
 ## Layout
 - `cmd/agent/` – flags, wiring, check-in config, timezone apply.

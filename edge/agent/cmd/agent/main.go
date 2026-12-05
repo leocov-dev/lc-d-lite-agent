@@ -17,7 +17,6 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"syscall"
 	"time"
@@ -35,11 +34,9 @@ import (
 	"lcdcr/edge/agent/internal/update"
 )
 
-// version is set at build time (-ldflags "-X main.version=..."). DAKboard
-// shows it as a two-decimal number, so releases are MAJOR.MM.
-var version = "0.00"
-
-var releaseRe = regexp.MustCompile(`^\d+\.\d{2}$`)
+// version is set at build time (-ldflags "-X main.version=..."): the release
+// tag's semver without the "v", e.g. 1.2.3.
+var version = "0.0.0-dev"
 
 func main() {
 	if err := run(); err != nil && !errors.Is(err, context.Canceled) {
@@ -75,10 +72,7 @@ func run() error {
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	slog.SetDefault(log)
 
-	release := version
-	if !releaseRe.MatchString(release) {
-		release = "0.00"
-	}
+	release := dakboardRelease(version)
 	if host, _, err := net.SplitHostPort(*listen); err != nil || !net.ParseIP(host).IsLoopback() {
 		return fmt.Errorf("-status-listen %q: must be a loopback address", *listen)
 	}
