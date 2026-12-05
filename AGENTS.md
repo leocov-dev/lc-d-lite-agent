@@ -18,7 +18,7 @@ Display a DAKboard page on a Pi Zero 2 W (512 MB) with the best performance poss
 - **Filesystem:** read-only root and boot. Small writable `/data` only (Wi-Fi profiles, identity, DAKboard serial/id, settings). Browser profile, cache, logs and temp in RAM. Config writes: temp file, flush, atomic rename.
 - **Setup:** NetworkManager; captive portal in exclusive AP-only mode (radio is AP or client, not both). Registration should be automatic or near it, in or right after the portal.
 - **Registration (DAKboard):** `d-lite-agent` shows a link code on the display, the user enters it at dakboard.com, the agent stores `serial`/`id`/display URL in `/data/dakboard/identity.json` and checks in with `POST https://dakboard.com/api/2/devices/connect`. Protocol captured and documented in the plan.
-- **Management portal:** planned on-device web UI (orientation, resolution, screen schedule, screen URL, timezone, admin password, reboot), served by `d-lite-agent` at `http://<device IP>/` (DAKboard's "View Device Settings" links there).
+- **Management portal:** planned on-device web UI (orientation, resolution, screen schedule, timezone, weekly updates, admin password, SSH keys, relink, reboot), served by `d-lite-agent` at `http://<device IP>/` (DAKboard's "View Device Settings" links there).
 - **Language:** Go for all our edge code. The browser itself is a packaged C/C++ program (Cog/WPE), launched and supervised by `d-lite-agent`. Static `CGO_ENABLED=0 GOARCH=arm GOARM=6` builds. **No cgo without asking the owner first**, only when there is no alternative.
 - **Audience:** home OSS project for tinkerers and homelabbers. Devices stay enterable: user `admin`, console/serial password (default `d-lite`), key-only SSH with keys from the setup portal, `d-lite-overlay off` for maintenance. Details in `edge/image/AGENTS.md`.
 
@@ -26,7 +26,7 @@ Display a DAKboard page on a Pi Zero 2 W (512 MB) with the best performance poss
 
 - Setup portal must stay independent of the display so a browser crash cannot block recovery.
 - Server (DAKboard) outage must never erase Wi-Fi credentials or trigger setup mode.
-- Not in v1: audio/video and touch screens (future features, listed in the README). Not planned: factory-reset trigger. Do not invent DAKboard features we have not observed.
+- Not in v1: audio/video, touch screens and A/B image updates (future features, listed in the README; v1 has weekly in-place `apt` updates, see `edge/image/AGENTS.md`). Not planned: factory-reset trigger. Do not invent DAKboard features we have not observed.
 - Keep last working config until a replacement is validated.
 - Never log link codes, DAKboard serial/id, display URLs, or Wi-Fi passwords.
 - Naming: `dak`/`dakboard` only where code or docs refer to DAKboard itself (its API, site, credentials). Our own binaries, units, paths, SSIDs and other code names use `d-lite` (shell variables, which cannot hold a hyphen, use `DLITE_`). Human-readable text says "D-Lite" (a play on "delight"). Never write "TV": say "display". Not affiliated with DAKboard.

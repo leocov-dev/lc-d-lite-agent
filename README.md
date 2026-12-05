@@ -5,7 +5,7 @@ A lightweight alternative to DAKboard's DAK OS for any Raspberry Pi with at leas
 > **Note:** D-Lite is an independent project. It is not affiliated with or endorsed by DAKboard.
 
 - Built for 512 MB of RAM: a lightweight browser ([Cog](https://github.com/Igalia/cog)/WPE WebKit) instead of Chromium, no desktop.
-- Read-only system that survives power cuts.
+- Read-only system that survives power cuts, with weekly system updates.
 - Wi-Fi setup through a captive portal on your phone.
 - Shows up in DAKboard's Displays & Devices like a DAK OS device.
 - Settings page on your network: orientation, resolution, timezone, screen on/off schedule.
@@ -21,6 +21,7 @@ Future features:
 
 - [ ] Touch screen support
 - [ ] Audio
+- [ ] A/B system updates (roll back a bad update)
 
 ## Local development
 
@@ -31,6 +32,8 @@ make -C edge/agent test      # agent unit tests
 make -C edge/portal test     # setup portal unit tests
 edge/image/build.sh dev      # build the dev image into dist/image/dev/
 ```
+
+Pushing a tag like `v0.02` builds the production image on GitHub and publishes it as a release.
 
 Both web pages run on a Mac without a Pi. See [edge/portal](edge/portal/) and [edge/agent](edge/agent/). To copy builds to a test Pi, put `PI_USER` and `PI_HOST` in `.env` and run `make deploy` in either folder.
 

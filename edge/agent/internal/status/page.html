@@ -10,8 +10,10 @@
   body { display: flex; align-items: center; justify-content: center; text-align: center; }
   main { max-width: 52rem; padding: 2rem; }
   h1 { font-weight: 300; font-size: 2.4rem; margin: 0 0 2rem; }
-  .code { display: inline-block; font: 600 5rem/1 ui-monospace, Menlo, monospace;
-    letter-spacing: .4em; padding: 1.5rem 1rem 1.5rem 1.4em; border-radius: 1rem; background: #333; color: #fff; }
+  /* letter-spacing also adds space after the last character: text-indent
+     adds the same before the first, so the code sits centered in its box. */
+  .code { display: inline-block; font: 600 5rem/1.2 "DejaVu Sans Mono", ui-monospace, Menlo, monospace;
+    letter-spacing: .3em; text-indent: .3em; padding: .25em .5em; border-radius: 1rem; background: #333; color: #fff; }
   ol { text-align: left; display: inline-block; font-size: 1.5rem; line-height: 2.2rem; margin: 2.5rem 0 0; }
   .muted { color: #888; font-size: 1.2rem; margin-top: 2rem; }
   strong { color: #fff; }

@@ -2,6 +2,8 @@ package manage
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/binary"
 	"io"
 	"log/slog"
 	"net/http"
@@ -142,6 +144,11 @@ func TestFirstVisitSetsPasswordThenSettings(t *testing.T) {
 		t.Fatal(body)
 	}
 
+	// No schedules: no rows, just the add button.
+	if strings.Contains(body, `name="on_0"`) || !strings.Contains(body, "+ Add on hours") {
+		t.Fatal("want no schedule rows")
+	}
+
 	tok := c.csrf()
 	form := url.Values{"csrf": {tok}, "orientation": {"90"}, "video_mode": {"1280x720"}, "timezone": {"America/New_York"},
 		"on_0": {"06:30"}, "off_0": {"22:00"}, "days_0": {"1", "2", "3", "4", "5"}, "on_1": {""}, "off_1": {""}}
@@ -150,8 +157,38 @@ func TestFirstVisitSetsPasswordThenSettings(t *testing.T) {
 	}
 	st, _, _ := p.Settings.Get()
 	if st.Orientation != 90 || st.VideoMode != "1280x720" || st.Timezone != "America/New_York" ||
-		len(st.Schedules) != 1 || len(st.Schedules[0].Days) != 5 {
+		len(st.Schedules) != 1 || len(st.Schedules[0].Days) != 5 || !st.UpdatesOff {
 		t.Fatalf("settings %+v", st)
+	}
+	if _, body := c.do("GET", "/", nil); !strings.Contains(body, `name="on_0" value="06:30"`) || strings.Contains(body, `name="on_1"`) ||
+		strings.Contains(body, `name="days_0" value="0" checked`) || !strings.Contains(body, `name="days_0" value="1" checked`) {
+		t.Fatal("want one schedule row, Mon-Fri ticked")
+	}
+	// Every day is stored as no list and shown with all days ticked.
+	all := url.Values{"csrf": {tok}, "orientation": {"0"}, "on_0": {"23:00"}, "off_0": {"04:00"}, "days_0": {"0", "1", "2", "3", "4", "5", "6"}}
+	c.do("POST", "/settings", all)
+	if st, _, _ := p.Settings.Get(); len(st.Schedules) != 1 || st.Schedules[0].Days != nil {
+		t.Fatalf("every day: %+v", st.Schedules)
+	}
+	if _, body := c.do("GET", "/", nil); !strings.Contains(body, `name="days_0" value="0" checked`) || !strings.Contains(body, `name="days_0" value="6" checked`) {
+		t.Fatal("every-day schedule not shown with all days ticked")
+	}
+	// No day ticked is an error, not "every day".
+	if _, body := c.do("POST", "/settings", url.Values{"csrf": {tok}, "orientation": {"0"}, "on_0": {"23:00"}, "off_0": {"04:00"}}); !strings.Contains(body, "tick at least one day") {
+		t.Fatal("no days accepted")
+	}
+
+	// Weekly update: on, Wednesday 22:30; the default time is stored as "".
+	c.do("POST", "/settings", url.Values{"csrf": {tok}, "orientation": {"0"}, "updates_on": {"1"}, "update_day": {"3"}, "update_time": {"22:30"}})
+	if st, _, _ := p.Settings.Get(); st.UpdatesOff || st.UpdateDay != 3 || st.UpdateTime != "22:30" {
+		t.Fatalf("update settings %+v", st)
+	}
+	c.do("POST", "/settings", url.Values{"csrf": {tok}, "orientation": {"0"}, "updates_on": {"1"}, "update_day": {"0"}, "update_time": {"03:00"}})
+	if st, _, _ := p.Settings.Get(); st.UpdatesOff || st.UpdateDay != 0 || st.UpdateTime != "" {
+		t.Fatalf("update settings %+v", st)
+	}
+	if _, body := c.do("POST", "/settings", url.Values{"csrf": {tok}, "orientation": {"0"}, "update_day": {"9"}}); !strings.Contains(body, "Not saved") {
+		t.Fatal("bad update day saved")
 	}
 
 	// Missing CSRF token is refused.
@@ -194,5 +231,77 @@ func TestLoginRequired(t *testing.T) {
 	c.do("POST", "/logout", url.Values{"csrf": {tok}})
 	if _, body := c.do("GET", "/", nil); !strings.Contains(body, "Sign in") {
 		t.Fatal("still signed in after logout")
+	}
+}
+
+func testKey(typ string) string {
+	b := binary.BigEndian.AppendUint32(nil, uint32(len(typ)))
+	b = append(b, typ...)
+	b = append(b, make([]byte, 32)...)
+	return typ + " " + base64.StdEncoding.EncodeToString(b)
+}
+
+func TestSSHKeys(t *testing.T) {
+	p, _, _ := newPortal(t)
+	h, _ := passwd.Hash("correct-horse")
+	os.MkdirAll(filepath.Join(p.DataDir, "admin"), 0o700)
+	os.WriteFile(filepath.Join(p.DataDir, "admin", "password-hash"), []byte(h+"\n"), 0o600)
+	c := &client{t: t, h: p.Handler(), remote: "10.0.0.9:1"}
+	c.do("POST", "/login", url.Values{"password": {"correct-horse"}})
+	file := filepath.Join(p.DataDir, "ssh", "authorized_keys")
+	ed := testKey("ssh-ed25519")
+
+	// Needs the admin password.
+	tok := c.csrf()
+	if _, body := c.do("POST", "/ssh-keys", url.Values{"csrf": {tok}, "ssh_keys": {ed}, "current": {"nope"}}); !strings.Contains(body, "password is wrong") {
+		t.Fatal(body)
+	}
+	if _, err := os.Stat(file); err == nil {
+		t.Fatal("saved with wrong password")
+	}
+	// Invalid keys are reported and kept in the form.
+	if _, body := c.do("POST", "/ssh-keys", url.Values{"csrf": {tok}, "ssh_keys": {"hello"}, "current": {"correct-horse"}}); !strings.Contains(body, "not a public key") || !strings.Contains(body, ">hello</textarea>") {
+		t.Fatal(body)
+	}
+	// Saved, normalized, shown on the page.
+	if resp, _ := c.do("POST", "/ssh-keys", url.Values{"csrf": {tok}, "ssh_on": {"1"}, "ssh_keys": {"\r\n  " + ed + "  me@laptop \n"}, "current": {"correct-horse"}}); resp.StatusCode != http.StatusSeeOther {
+		t.Fatalf("status %d", resp.StatusCode)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil || string(b) != ed+" me@laptop\n" {
+		t.Fatalf("file %q %v", b, err)
+	}
+	if fi, _ := os.Stat(file); fi.Mode().Perm() != 0o644 {
+		t.Fatalf("mode %v", fi.Mode())
+	}
+	if _, body := c.do("GET", "/", nil); !strings.Contains(body, ed+" me@laptop") {
+		t.Fatal("keys not shown")
+	}
+	// SSH off: marker written, server stopped; on again: marker removed.
+	var sshCalls []bool
+	p.SetSSH = func(on bool) error { sshCalls = append(sshCalls, on); return nil }
+	marker := filepath.Join(p.DataDir, "ssh", "disabled")
+	if _, body := c.do("GET", "/", nil); !strings.Contains(body, `name="ssh_on" value="1" checked`) {
+		t.Fatal("SSH should default to on")
+	}
+	c.do("POST", "/ssh-keys", url.Values{"csrf": {tok}, "ssh_keys": {ed}, "current": {"correct-horse"}})
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatalf("no disabled marker: %v", err)
+	}
+	if _, body := c.do("GET", "/", nil); strings.Contains(body, `name="ssh_on" value="1" checked`) {
+		t.Fatal("SSH shown on after turning it off")
+	}
+	c.do("POST", "/ssh-keys", url.Values{"csrf": {tok}, "ssh_on": {"1"}, "ssh_keys": {ed}, "current": {"correct-horse"}})
+	if _, err := os.Stat(marker); !os.IsNotExist(err) {
+		t.Fatalf("marker still there: %v", err)
+	}
+	if len(sshCalls) != 2 || sshCalls[0] || !sshCalls[1] {
+		t.Fatalf("SetSSH calls %v", sshCalls)
+	}
+
+	// Empty removes the file.
+	c.do("POST", "/ssh-keys", url.Values{"csrf": {tok}, "ssh_keys": {""}, "current": {"correct-horse"}})
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("file still there: %v", err)
 	}
 }

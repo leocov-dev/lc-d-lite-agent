@@ -11,8 +11,10 @@ Needs Docker (colima on a Mac is fine). Images land in `dist/image/dev/` or `dis
 
 Log in as `admin`:
 
-- Keyboard, HDMI or serial console: password `d-lite` (prod default). The on-device management portal will be able to change it.
-- SSH: key only. Paste your public key into the optional field on the setup page, then `ssh admin@<d-lite-ip>`.
+- Keyboard, HDMI or serial console: the admin password you chose on the setup page (`d-lite` before setup). Change it on the settings page.
+- SSH: key only. Paste your public key on the setup page or the settings page, then `ssh admin@<d-lite-ip>`.
+
+System updates install once a week (default Sunday 3:00; set on the settings page): the device restarts twice and the display shows the progress.
 
 For maintenance, `sudo d-lite-overlay off` and reboot makes the root writable; `sudo d-lite-overlay on` and reboot makes it read-only again.
 

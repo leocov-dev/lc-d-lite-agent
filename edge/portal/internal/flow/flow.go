@@ -48,7 +48,7 @@ type Form struct {
 	SSID          string
 	Password      string
 	Timezone      string // IANA name; "" keeps UTC
-	AdminPassword string // optional; sets the console and management portal password
+	AdminPassword string // required; sets the console and management portal password
 	AdminConfirm  string
 	SSHKeys       string // optional authorized_keys lines for the admin login
 }
@@ -143,13 +143,14 @@ func (f *Flow) validate(in Form) (*prepared, error) {
 	if p.tz != "" && f.d.ValidTimezone != nil && !f.d.ValidTimezone(p.tz) {
 		return nil, &ValidationError{fmt.Sprintf("Unknown timezone %q.", p.tz)}
 	}
-	if in.AdminPassword != "" || in.AdminConfirm != "" {
-		if len(in.AdminPassword) < MinAdminPassword {
-			return nil, &ValidationError{fmt.Sprintf("Admin password must be at least %d characters.", MinAdminPassword)}
-		}
-		if in.AdminPassword != in.AdminConfirm {
-			return nil, &ValidationError{"The admin passwords do not match."}
-		}
+	if in.AdminPassword == "" {
+		return nil, &ValidationError{"Set an admin password."}
+	}
+	if len(in.AdminPassword) < MinAdminPassword {
+		return nil, &ValidationError{fmt.Sprintf("Admin password must be at least %d characters.", MinAdminPassword)}
+	}
+	if in.AdminPassword != in.AdminConfirm {
+		return nil, &ValidationError{"The admin passwords do not match."}
 	}
 	var err error
 	if p.sshKeys, err = sshkeys.Parse(in.SSHKeys); err != nil {
@@ -179,10 +180,8 @@ func (f *Flow) validate(in Form) (*prepared, error) {
 			return nil, &ValidationError{capitalize(err.Error()) + "."}
 		}
 	}
-	if in.AdminPassword != "" {
-		if p.adminHash, err = passwd.Hash(in.AdminPassword); err != nil {
-			return nil, err
-		}
+	if p.adminHash, err = passwd.Hash(in.AdminPassword); err != nil {
+		return nil, err
 	}
 	return p, nil
 }

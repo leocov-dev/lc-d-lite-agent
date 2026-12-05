@@ -1,0 +1,11 @@
+[Unit]
+Description=D-Lite weekly system update: prepare (started by d-lite-agent)
+RequiresMountsFor=/data
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/d-lite-update start
+# Updating in place (overlay already off) can take a while; if it hangs,
+# reboot: the apply step runs again on the next boot (pending is kept).
+TimeoutStartSec=2h
+FailureAction=reboot

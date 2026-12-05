@@ -147,7 +147,8 @@ func TestOtherNetworkAndPrefill(t *testing.T) {
 		t.Log(s)
 	}
 	os.Remove(filepath.Join(e.dir, "d-lite"))
-	post(t, e.srv.URL+"/submit", url.Values{"ssid": {"__other__"}, "ssid_other": {"Hidden Net"}, "timezone": {"Europe/Berlin"}})
+	post(t, e.srv.URL+"/submit", url.Values{"ssid": {"__other__"}, "ssid_other": {"Hidden Net"}, "timezone": {"Europe/Berlin"},
+		"admin_password": {"admin-not-echoed-1"}, "admin_confirm": {"admin-not-echoed-1"}})
 	if s := waitIdle(t, e); !strings.Contains(s, "Setup complete") || !strings.Contains(s, "Look at the display") {
 		t.Fatalf("retry did not finish:\n%s", s)
 	}

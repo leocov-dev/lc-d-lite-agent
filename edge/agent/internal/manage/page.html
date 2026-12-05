@@ -11,6 +11,7 @@
   h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
   section { border: 1px solid var(--b); border-radius: .6rem; padding: 1rem; margin: 0 0 1rem; }
   label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+  textarea { box-sizing: border-box; width: 100%; font: .85rem/1.4 ui-monospace, Menlo, monospace; padding: .35rem .45rem; border-radius: .35rem; border: 1px solid var(--b); }
   input[type=password], input[type=time], select { font: inherit; padding: .35rem .45rem; border-radius: .35rem; border: 1px solid var(--b); }
   select { max-width: 100%; }
   button { font: inherit; padding: .45rem .9rem; border-radius: .4rem; border: 1px solid var(--b); cursor: pointer; }
@@ -23,7 +24,9 @@
   dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
   dt { font-weight: 600; } dd { margin: 0; }
   .sched { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--b); }
+  .sched .del { margin-left: auto; padding: .1rem .55rem; }
   .days label { display: inline; font-weight: normal; margin: 0 .3rem 0 0; }
+  label.check { display: inline; font-weight: normal; }
   .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
   form.inline { display: inline; }
 </style>
@@ -56,7 +59,7 @@
   <h2>Status</h2>
   <dl>
     <dt>DAKboard</dt><dd>{{.LinkStatus}}{{if .LastCheckIn}} <span class="muted">(last check-in {{.LastCheckIn}})</span>{{end}}</dd>
-    <dt>Screen</dt><dd>{{if .ScreenOn}}On{{else}}Off (schedule){{end}}</dd>
+    <dt>Screen</dt><dd>{{if .ScreenOn}}On{{else}}Off (schedule){{end}}{{if .ScreenUntil}} until {{.ScreenUntil}}{{end}}</dd>
     <dt>Addresses</dt><dd>{{range .IPs}}{{.}}<br>{{else}}none{{end}}</dd>
     {{if .MemTotal}}<dt>Memory</dt><dd>{{.MemAvail}} MB free of {{.MemTotal}} MB</dd>{{end}}
     <dt>Version</dt><dd>{{.Version}}</dd>
@@ -89,16 +92,62 @@
 </section>
 
 <section>
-  <h2>Screen on/off schedule</h2>
-  <p class="muted">Turns the display off and on: the HDMI signal goes off (and the display to standby, if it supports HDMI-CEC), and the browser pauses until the screen is back on. With no schedule the screen stays on. Leave a row's times empty to remove it; no days ticked means every day.</p>
+  <h2>Screen schedule</h2>
+  <p class="muted">Set the hours the display is <strong>on</strong>. Outside them it is off. With no hours set, it is always on.</p>
   {{$days := .Weekdays}}
+  <div id="scheds">
   {{range .Schedules}}{{$row := .}}
   <div class="sched">
-    <span>On <input type="time" name="on_{{.Index}}" value="{{.OnTime}}"></span>
-    <span>Off <input type="time" name="off_{{.Index}}" value="{{.OffTime}}"></span>
-    <span class="days">{{range $i, $d := $days}}<label><input type="checkbox" name="days_{{$row.Index}}" value="{{$i}}"{{if has $row.Days $i}} checked{{end}}>{{$d}}</label>{{end}}</span>
+    <span>On from <input type="time" name="on_{{.Index}}" value="{{.OnTime}}" required></span>
+    <span>to <input type="time" name="off_{{.Index}}" value="{{.OffTime}}" required></span>
+    <span class="days">{{range $i, $d := $days}}<label><input type="checkbox" name="days_{{$row.Index}}" value="{{$i}}"{{if or (not $row.Days) (has $row.Days $i)}} checked{{end}}>{{$d}}</label>{{end}}</span>
+    <button type="button" class="del" aria-label="Remove schedule" title="Remove">×</button>
   </div>
   {{end}}
+  </div>
+  <template id="sched-new">
+  <div class="sched">
+    <span>On from <input type="time" name="on_N" required></span>
+    <span>to <input type="time" name="off_N" required></span>
+    <span class="days">{{range $i, $d := $days}}<label><input type="checkbox" name="days_N" value="{{$i}}" checked>{{$d}}</label>{{end}}</span>
+    <button type="button" class="del" aria-label="Remove schedule" title="Remove">×</button>
+  </div>
+  </template>
+  <p><button type="button" id="sched-add">+ Add on hours</button></p>
+  <script>
+  (function () {
+    var list = document.getElementById("scheds"), add = document.getElementById("sched-add"), max = {{.MaxSchedules}};
+    // Rows are numbered 0..n-1 in page order; the server reads on_i, off_i, days_i.
+    function renumber() {
+      var rows = list.querySelectorAll(".sched");
+      rows.forEach(function (row, i) {
+        row.querySelectorAll("input").forEach(function (el) { el.name = el.name.replace(/_(\d+|N)$/, "_" + i); });
+      });
+      add.hidden = rows.length >= max;
+    }
+    add.addEventListener("click", function () {
+      list.appendChild(document.getElementById("sched-new").content.cloneNode(true));
+      renumber();
+      list.lastElementChild.querySelector("input").focus();
+    });
+    list.addEventListener("click", function (e) {
+      if (e.target.classList.contains("del")) { e.target.closest(".sched").remove(); renumber(); }
+    });
+    renumber();
+  })();
+  </script>
+</section>
+
+<section>
+  <h2>Software updates</h2>
+  <p><label class="check"><input type="checkbox" name="updates_on" value="1"{{if not .Settings.UpdatesOff}} checked{{end}}> Install system updates every week</label></p>
+  {{$ud := .UpdateDay}}
+  <div class="row">
+    <select name="update_day" aria-label="Day">{{range $i, $d := .Weekdays}}<option value="{{$i}}"{{if eq $i $ud}} selected{{end}}>{{$d}}</option>{{end}}</select>
+    <input type="time" name="update_time" value="{{.UpdateTime}}" required aria-label="Time">
+  </div>
+  <p class="muted">The device restarts twice and the display shows the progress for a few minutes. The system stays read-only the rest of the week.</p>
+  {{if .LastUpdate}}<p class="muted">Last update: {{.LastUpdate}}</p>{{end}}
 </section>
 <p><button class="primary">Save settings</button></p>
 </form>
@@ -111,6 +160,18 @@
     <label for="npw">New password</label><input id="npw" type="password" name="password" minlength="8" autocomplete="new-password" required>
     <label for="npw2">Repeat it</label><input id="npw2" type="password" name="confirm" minlength="8" autocomplete="new-password" required>
     <p><button>Change password</button></p>
+  </form>
+</section>
+
+<section>
+  <h2>SSH</h2>
+  <form method="post" action="/ssh-keys">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <p><label class="check"><input type="checkbox" name="ssh_on" value="1"{{if .SSHOn}} checked{{end}}> Allow SSH login</label></p>
+    <p class="muted">When off, the SSH server does not run. Keys that may log in as <code>admin</code>, one per line:</p>
+    <textarea id="keys" name="ssh_keys" rows="4" spellcheck="false" autocomplete="off" placeholder="ssh-ed25519 AAAA… you@laptop">{{.SSHKeys}}</textarea>
+    <label for="kcur">Admin password</label><input id="kcur" type="password" name="current" autocomplete="current-password" required>
+    <p><button>Save SSH</button></p>
   </form>
 </section>
 

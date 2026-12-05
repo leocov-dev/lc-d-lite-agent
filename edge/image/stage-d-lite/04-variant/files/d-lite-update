@@ -1,0 +1,161 @@
+#!/bin/bash
+# Weekly system update (see edge/image/AGENTS.md, "Updates").
+#
+#   d-lite-update start   (d-lite-update.service, started by d-lite-agent)
+#     Overlay on (prod): mark the update pending, turn the overlay off for
+#     the next boot, reboot. Overlay already off (dev, maintenance): update
+#     in place.
+#   d-lite-update apply   (d-lite-update-apply.service, on the boot after
+#     "start", when /data/update/pending exists; d-lite-agent does not run)
+#     Wait for network and clock, apt upgrade, overlay back on if it was on,
+#     record the result in /data/update/last.json, reboot.
+#
+# The display shows the text console meanwhile; each step is written to the
+# login prompt message. Package lists live in RAM; only the upgraded packages
+# are written to the SD card.
+set -u
+
+DIR=/data/update
+PENDING=$DIR/pending
+LAST=$DIR/last.json
+LOG=$DIR/last.log
+ISSUE=/run/d-lite/issue
+MAX_ATTEMPTS=3
+
+say() {
+	mkdir -p /run/d-lite
+	printf '\nD-Lite\n%s\n\n' "$1" > "$ISSUE.tmp" && mv "$ISSUE.tmp" "$ISSUE"
+	/sbin/agetty --reload 2>/dev/null || true
+	echo "$1"
+}
+
+record() { # result upgraded
+	printf '{"time":"%s","result":"%s","upgraded":%d}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" > "$LAST.tmp"
+	sync "$LAST.tmp"
+	mv "$LAST.tmp" "$LAST"
+	sync
+}
+
+overlay_on_now() { grep -qw 'overlayroot=[^ ]*' /proc/cmdline; }
+
+start() {
+	mkdir -p "$DIR"
+	if overlay_on_now; then
+		echo "restore=on attempts=0" > "$PENDING"
+		sync
+		# Stopping the agent removes /run/d-lite: write the message after.
+		systemctl stop d-lite-agent.service
+		say "Preparing a software update. The display restarts in a moment."
+		d-lite-overlay off
+		systemctl reboot
+	else
+		echo "restore=off attempts=0" > "$PENDING"
+		sync
+		systemctl stop d-lite-agent.service
+		apply
+	fi
+}
+
+finish() { # result upgraded
+	record "$1" "$2"
+	if grep -q 'restore=on' "$PENDING" 2>/dev/null; then
+		d-lite-overlay on
+	fi
+	rm -f "$PENDING"
+	sync
+	systemctl reboot
+}
+
+wait_online() { # up to 5 minutes for network and a synced clock
+	for _ in $(seq 60); do
+		if nm-online -q -t 5 && [ "$(timedatectl show -p NTPSynchronized --value)" = yes ]; then
+			return 0
+		fi
+		sleep 5
+	done
+	return 1
+}
+
+apply() {
+	exec > >(tee "$LOG") 2>&1
+	# A damaged pending file must not crash this (that would reboot forever).
+	restore= attempts=
+	read -r restore attempts < "$PENDING" || true
+	case "$restore" in restore=on | restore=off) ;; *) restore=restore=on ;; esac
+	attempts=${attempts#attempts=}
+	case "$attempts" in '' | *[!0-9]*) attempts=0 ;; esac
+	attempts=$((attempts + 1))
+	echo "$restore attempts=$attempts" > "$PENDING"
+	sync
+	# Never upgrade into the RAM overlay: if "start" could not turn it off,
+	# try again (counts as an attempt).
+	if overlay_on_now; then
+		if [ "$attempts" -gt "$MAX_ATTEMPTS" ]; then
+			say "Software update gave up: the system could not be made writable."
+			record failed 0
+			rm -f "$PENDING"
+			sync
+			systemctl reboot
+			return
+		fi
+		say "Preparing a software update. The display restarts in a moment."
+		d-lite-overlay off
+		systemctl reboot
+		return
+	fi
+	if [ "$attempts" -gt "$MAX_ATTEMPTS" ]; then
+		say "Software update gave up after $MAX_ATTEMPTS tries. Restarting…"
+		finish failed 0
+		return
+	fi
+
+	say "Updating software: waiting for the network…"
+	if ! wait_online; then
+		say "Software update skipped: no network. Restarting…"
+		finish "no network" 0
+		return
+	fi
+
+	if findmnt -n -o OPTIONS /boot/firmware | grep -qw ro; then
+		mount -o remount,rw /boot/firmware
+	fi
+	# Package lists in RAM: downloaded again every week anyway.
+	mount -t tmpfs -o size=128M,mode=0755 tmpfs /var/lib/apt/lists
+
+	export DEBIAN_FRONTEND=noninteractive
+	opts=(-y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+	result=ok
+	upgraded=0
+	say "Updating software: downloading… Do not unplug the device."
+	dpkg --configure -a || result=failed
+	if [ "$result" = ok ] && apt-get update; then
+		upgraded=$(apt-get -s --with-new-pkgs upgrade | grep -c '^Inst ' || true)
+		if [ "$upgraded" -gt 0 ]; then
+			say "Updating software: installing $upgraded packages… Do not unplug the device."
+			apt-get "${opts[@]}" --with-new-pkgs upgrade || result=failed
+			apt-get "${opts[@]}" autoremove --purge || true
+		fi
+	else
+		result=failed
+	fi
+	apt-get clean
+	umount /var/lib/apt/lists
+	sync
+
+	if [ "$result" = ok ]; then
+		say "Software update finished ($upgraded packages). Restarting…"
+	else
+		say "Software update failed; it is tried again next week. Restarting…"
+	fi
+	sleep 5
+	finish "$result" "$upgraded"
+}
+
+case "${1:-}" in
+start) start ;;
+apply) apply ;;
+*)
+	echo "usage: d-lite-update start|apply" >&2
+	exit 2
+	;;
+esac

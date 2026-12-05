@@ -105,7 +105,7 @@ The agent validates what it stores (hex ids, https URL on dakboard.com) and veri
 
 1. First boot: Pi starts the `d-lite-setup-XXXX` access point; display shows join instructions.
 2. Phone joins; captive portal opens.
-3. Form: Wi-Fi network and password, timezone (defaults to the phone browser's timezone), optional admin password and SSH key.
+3. Form: Wi-Fi network and password, timezone (defaults to the phone browser's timezone), admin password (required), optional SSH key.
 4. Pi joins the Wi-Fi (AP-only exclusive mode; phone drops off). On failure the AP returns with the error. The last page says: look at the display for a link code.
 5. display shows the DAKboard link code; user enters it at dakboard.com.
 6. display switches to the DAKboard screen. "View Device Settings" in the account opens the management portal.
@@ -188,6 +188,10 @@ Single runs (one each, before the repeat): page cache off, `--web-mem-limit=120`
 Portal (Wi-Fi/NM/captive DNS/SSH keys), image build (read-only root, `/data`, admin access, machine-id), hardware spike data in `zero-w-spike-results.md`.
 
 Removed on this branch: backend server and capture worker, protocol schemas, MQTT agent, DRM renderer, hardware spikes, local dev stack, CI image workflow, the old project plan.
+
+## System updates
+
+Decided 2026-12-05 (owner): weekly in-place `apt` upgrade, on by default, Sunday 03:00 local, set in the management portal. The overlay is turned off for one boot (two reboots), so the SD card is written only then; progress shows on the console via the login prompt message. A/B image updates with rollback are a future feature. Details: `edge/image/AGENTS.md`, "Updates".
 
 ## Not planned
 

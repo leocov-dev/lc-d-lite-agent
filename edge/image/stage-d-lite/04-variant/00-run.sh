@@ -11,16 +11,21 @@ CHROOT
 
 install -m 0755 files/d-lite-overlay "${ROOTFS_DIR}/usr/local/sbin/d-lite-overlay"
 install -m 0755 files/d-lite-admin-password "${ROOTFS_DIR}/usr/local/sbin/d-lite-admin-password"
+# Weekly system update: d-lite-agent starts d-lite-update.service at the set
+# time; d-lite-update-apply.service runs on the boot after (see AGENTS.md).
+install -m 0755 files/d-lite-update "${ROOTFS_DIR}/usr/local/sbin/d-lite-update"
+install -m 0644 files/d-lite-update.service files/d-lite-update-apply.service "${ROOTFS_DIR}/etc/systemd/system/"
 install -m 0644 files/d-lite-admin-password.service "${ROOTFS_DIR}/etc/systemd/system/d-lite-admin-password.service"
 install -m 0644 files/d-lite-ssh-keygen.service "${ROOTFS_DIR}/etc/systemd/system/d-lite-ssh-keygen.service"
 install -D -m 0644 files/ssh-data.conf "${ROOTFS_DIR}/etc/systemd/system/ssh.service.d/10-d-lite-data.conf"
+install -m 0644 files/ssh-off.conf "${ROOTFS_DIR}/etc/systemd/system/ssh.service.d/20-d-lite-off.conf"
 install -D -m 0644 files/sshd-d-lite.conf "${ROOTFS_DIR}/etc/ssh/sshd_config.d/90-d-lite.conf"
 # No host keys in the image: each card makes its own on /data.
 rm -f "${ROOTFS_DIR}"/etc/ssh/ssh_host_*_key*
 
 on_chroot <<- CHROOT
 	for g in adm sudo netdev video systemd-journal; do adduser ${FIRST_USER_NAME} \$g; done
-	systemctl enable ssh.service d-lite-ssh-keygen.service d-lite-admin-password.service
+	systemctl enable ssh.service d-lite-ssh-keygen.service d-lite-admin-password.service d-lite-update-apply.service
 	# Replaced by d-lite-ssh-keygen (host key on /data). These key off
 	# ConditionFirstBoot, which recurs every prod boot if the
 	# d-lite-machine-id initramfs hook ever fails.

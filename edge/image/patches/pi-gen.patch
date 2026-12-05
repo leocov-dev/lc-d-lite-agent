@@ -1,5 +1,5 @@
 diff --git a/export-image/01-user-rename/01-run.sh b/export-image/01-user-rename/01-run.sh
-index aa5dd94..032ef1e 100755
+index aa5dd94..fa07e99 100755
 --- a/export-image/01-user-rename/01-run.sh
 +++ b/export-image/01-user-rename/01-run.sh
 @@ -6,4 +6,9 @@ if [[ "${DISABLE_FIRST_BOOT_USER_RENAME}" == "0" ]]; then
@@ -24,9 +24,18 @@ index 99500f3..c8a0d67 100755
  
  sed -i "s/ROOTDEV/PARTUUID=${ROOT_PARTUUID}/" "${ROOTFS_DIR}/boot/firmware/cmdline.txt"
 diff --git a/export-image/prerun.sh b/export-image/prerun.sh
-index 6cf8a4d..32f0ff0 100755
+index 6cf8a4d..d77a5c1 100755
 --- a/export-image/prerun.sh
 +++ b/export-image/prerun.sh
+@@ -18,7 +18,7 @@ ALIGN="$((8 * 1024 * 1024))"
+ # some overhead (since actual space usage is usually rounded up to the
+ # filesystem block size) and gives some free space on the resulting
+ # image.
+-ROOT_MARGIN="$(echo "($ROOT_SIZE * 0.2 + 200 * 1024 * 1024) / 1" | bc)"
++ROOT_MARGIN="$(echo "($ROOT_SIZE * 0.2 + ${ROOT_SPARE_MB:-200} * 1024 * 1024) / 1" | bc)"
+ 
+ BOOT_PART_START=$((ALIGN))
+ BOOT_PART_SIZE=$(((BOOT_SIZE + ALIGN - 1) / ALIGN * ALIGN))
 @@ -26,11 +26,23 @@ ROOT_PART_START=$((BOOT_PART_START + BOOT_PART_SIZE))
  ROOT_PART_SIZE=$(((ROOT_SIZE + ROOT_MARGIN + ALIGN  - 1) / ALIGN * ALIGN))
  IMG_SIZE=$((BOOT_PART_START + BOOT_PART_SIZE + ROOT_PART_SIZE))
@@ -106,3 +115,17 @@ index e1f5d8f..b08a95a 100644
  }
  export -f on_chroot
  
+diff --git a/stage0/00-configure-apt/00-run.sh b/stage0/00-configure-apt/00-run.sh
+index 8e47893..246a56c 100755
+--- a/stage0/00-configure-apt/00-run.sh
++++ b/stage0/00-configure-apt/00-run.sh
+@@ -1,6 +1,9 @@
+ #!/bin/bash -e
+ 
+ true > "${ROOTFS_DIR}/etc/apt/sources.list"
++# Retry downloads: raspbian.raspberrypi.com drops connections now and then,
++# failing whole builds (and, on the device, the weekly update).
++printf 'Acquire::Retries "10";\n' > "${ROOTFS_DIR}/etc/apt/apt.conf.d/80-retries"
+ install -m 644 files/raspbian.sources "${ROOTFS_DIR}/etc/apt/sources.list.d/"
+ install -m 644 files/raspi.sources "${ROOTFS_DIR}/etc/apt/sources.list.d/"
+ sed -i "s/RELEASE/${RELEASE}/g" "${ROOTFS_DIR}/etc/apt/sources.list.d/raspbian.sources"

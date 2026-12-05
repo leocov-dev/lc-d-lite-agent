@@ -58,6 +58,20 @@ func ScreenOn(now time.Time, scheds []settings.Schedule) bool {
 	return true
 }
 
+// NextChange is the next minute after now at which ScreenOn changes, ok
+// false if it never does (no schedule, or one that never turns off).
+func NextChange(now time.Time, scheds []settings.Schedule) (time.Time, bool) {
+	cur := ScreenOn(now, scheds)
+	t := now.Truncate(time.Minute)
+	for i := 1; i <= 7*24*60; i++ {
+		t = t.Add(time.Minute)
+		if ScreenOn(t, scheds) != cur {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
 func minutes(hm string) (int, bool) {
 	h, m, ok := strings.Cut(hm, ":")
 	if !ok {

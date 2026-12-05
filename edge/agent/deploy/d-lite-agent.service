@@ -8,6 +8,9 @@ Description=d-lite agent (display, DAKboard link and check-in, management portal
 # clock may never sync, and the display must still show our pages.
 After=network.target systemd-user-sessions.service
 RequiresMountsFor=/data
+# Not on the boot that runs the weekly system update (d-lite-update): the
+# display shows the console with the update's progress, and apt gets the RAM.
+ConditionPathExists=!/data/update/pending
 # Keep retrying forever: a DAKboard or network outage must not leave it stopped.
 StartLimitIntervalSec=0
 
@@ -21,6 +24,8 @@ RestartSec=5
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadWritePaths=/data
+# agetty --reload (login prompt message); created by tmpfiles at boot.
+ReadWritePaths=-/run/agetty.reload
 # /run/d-lite/browser: Cog profile, cache and runtime files (RAM).
 RuntimeDirectory=d-lite
 RuntimeDirectoryMode=0755

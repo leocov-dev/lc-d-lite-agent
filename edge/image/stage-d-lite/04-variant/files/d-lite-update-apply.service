@@ -1,0 +1,17 @@
+[Unit]
+Description=D-Lite weekly system update: apt upgrade (boot after "prepare")
+ConditionPathExists=/data/update/pending
+RequiresMountsFor=/data
+Wants=network-online.target
+After=network-online.target NetworkManager.service systemd-timesyncd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/d-lite-update apply
+# A hang reboots; the next boot tries again (at most 3 times, then the
+# overlay goes back on and the update is recorded as failed).
+TimeoutStartSec=2h
+FailureAction=reboot
+
+[Install]
+WantedBy=multi-user.target

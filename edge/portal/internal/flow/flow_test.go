@@ -58,7 +58,7 @@ func newHarness(t *testing.T) *harness {
 }
 
 func form() Form {
-	return Form{SSID: "Home", Password: password, Timezone: "America/New_York"}
+	return Form{SSID: "Home", Password: password, Timezone: "America/New_York", AdminPassword: adminPW, AdminConfirm: adminPW}
 }
 
 func (h *harness) wait(t *testing.T) Status {
@@ -85,7 +85,6 @@ func (h *harness) assertNoSecretsLogged(t *testing.T) {
 func TestSuccess(t *testing.T) {
 	h := newHarness(t)
 	in := form()
-	in.AdminPassword, in.AdminConfirm = adminPW, adminPW
 	if err := h.f.Submit(in); err != nil {
 		t.Fatal(err)
 	}
@@ -130,19 +129,19 @@ func TestSuccess(t *testing.T) {
 
 func TestOptionalFieldsEmpty(t *testing.T) {
 	h := newHarness(t)
-	if err := h.f.Submit(Form{SSID: "Home", Password: password}); err != nil {
+	if err := h.f.Submit(Form{SSID: "Home", Password: password, AdminPassword: adminPW, AdminConfirm: adminPW}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.Phase != Done {
 		t.Fatalf("status %+v", st)
 	}
-	for _, f := range []string{"d-lite/settings.json", "admin/password-hash"} {
+	for _, f := range []string{"d-lite/settings.json", "ssh/authorized_keys"} {
 		if _, err := os.Stat(filepath.Join(h.store.Dir, f)); !os.IsNotExist(err) {
 			t.Errorf("%s written without input", f)
 		}
 	}
-	if len(h.appliedT) != 0 || h.appliedP != 0 {
-		t.Error("applied without input")
+	if len(h.appliedT) != 0 {
+		t.Error("timezone applied without input")
 	}
 }
 
@@ -205,6 +204,7 @@ func TestValidation(t *testing.T) {
 		msg string
 	}{
 		{Form{SSID: "Home", Password: password, Timezone: "Mars/Base"}, "Unknown timezone"},
+		{Form{SSID: "Home", Password: password}, "Set an admin password"},
 		{Form{SSID: "Home", Password: password, AdminPassword: "short", AdminConfirm: "short"}, "at least 8"},
 		{Form{SSID: "Home", Password: password, AdminPassword: adminPW, AdminConfirm: "other-password"}, "do not match"},
 		{Form{SSID: "Home", Password: password, SSHKeys: "not a key"}, ""},

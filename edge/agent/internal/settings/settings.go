@@ -1,5 +1,6 @@
 // Package settings holds the device settings the management portal edits:
-// orientation, video mode, timezone and the screen on/off schedule. One JSON
+// orientation, video mode, timezone, the screen on/off schedule and the
+// weekly update time. One JSON
 // file, <Dir>/d-lite/settings.json, written atomically. No secrets.
 package settings
 
@@ -39,6 +40,23 @@ type Settings struct {
 	// Timezone is an IANA name; "" keeps the system default.
 	Timezone  string     `json:"timezone,omitempty"`
 	Schedules []Schedule `json:"schedules,omitempty"`
+	// Weekly system update (apt upgrade, two reboots). On by default.
+	UpdatesOff bool `json:"updates_off,omitempty"`
+	// UpdateDay is 0 (Sunday) to 6.
+	UpdateDay int `json:"update_day,omitempty"`
+	// UpdateTime is "HH:MM" local time; "" means DefaultUpdateTime.
+	UpdateTime string `json:"update_time,omitempty"`
+}
+
+// DefaultUpdateTime is when the weekly update runs unless set.
+const DefaultUpdateTime = "03:00"
+
+// UpdateAt is the weekly update's day and "HH:MM" time.
+func (s Settings) UpdateAt() (time.Weekday, string) {
+	if s.UpdateTime == "" {
+		return time.Weekday(s.UpdateDay), DefaultUpdateTime
+	}
+	return time.Weekday(s.UpdateDay), s.UpdateTime
 }
 
 var (
@@ -63,6 +81,12 @@ func (s Settings) Validate() error {
 		if _, err := time.LoadLocation(s.Timezone); err != nil || s.Timezone == "Local" {
 			return fmt.Errorf("unknown timezone %q", s.Timezone)
 		}
+	}
+	if s.UpdateDay < 0 || s.UpdateDay > 6 {
+		return errors.New("update day must be Sunday to Saturday")
+	}
+	if s.UpdateTime != "" && !timeRe.MatchString(s.UpdateTime) {
+		return errors.New("update time must be HH:MM")
 	}
 	if len(s.Schedules) > MaxSchedules {
 		return fmt.Errorf("at most %d schedules", MaxSchedules)
@@ -186,7 +210,8 @@ func (st *Store) Reload() error {
 }
 
 func equal(a, b Settings) bool {
-	if a.Orientation != b.Orientation || a.VideoMode != b.VideoMode || a.Timezone != b.Timezone || len(a.Schedules) != len(b.Schedules) {
+	if a.Orientation != b.Orientation || a.VideoMode != b.VideoMode || a.Timezone != b.Timezone || len(a.Schedules) != len(b.Schedules) ||
+		a.UpdatesOff != b.UpdatesOff || a.UpdateDay != b.UpdateDay || a.UpdateTime != b.UpdateTime {
 		return false
 	}
 	for i := range a.Schedules {

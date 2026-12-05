@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"lcdcr/edge/agent/internal/backoff"
+	"lcdcr/edge/agent/internal/console"
 	"lcdcr/edge/agent/internal/dakboard"
 	"lcdcr/edge/agent/internal/display"
 	"lcdcr/edge/agent/internal/identity"
@@ -31,6 +32,7 @@ import (
 	"lcdcr/edge/agent/internal/settings"
 	"lcdcr/edge/agent/internal/status"
 	"lcdcr/edge/agent/internal/sysinfo"
+	"lcdcr/edge/agent/internal/update"
 )
 
 // version is set at build time (-ldflags "-X main.version=..."). DAKboard
@@ -61,6 +63,8 @@ func run() error {
 		sysDRM      = flag.String("sys-drm", "/sys/class/drm", "DRM sysfs directory")
 		cecDev      = flag.String("cec", "/dev/cec0", "HDMI-CEC device for the screen schedule")
 		fbBlank     = flag.String("fb-blank", "/sys/class/graphics/fb0/blank", "fbdev blank control, for the screen schedule")
+		issuePath   = flag.String("console-issue", "/run/d-lite/issue", "login prompt message file (/etc/issue.d/d-lite.issue links here; empty disables)")
+		fbconRotate = flag.String("fbcon-rotate", "/sys/class/graphics/fbcon/rotate_all", "console rotation control (empty leaves it alone)")
 		showVer     = flag.Bool("version", false, "print version and exit")
 	)
 	flag.Parse()
@@ -150,6 +154,20 @@ func run() error {
 		sched := &display.Scheduler{Settings: set, Screen: display.Screens{display.CEC{Device: *cecDev}, sup}, Log: log, Interval: 30 * time.Second}
 		go sched.Run(ctx)
 	}
+	if *issuePath != "" {
+		con := &console.Console{
+			Link: l, Settings: set, Setup: setup, IssuePath: *issuePath, RotatePath: *fbconRotate,
+			Reload: func() error { return exec.Command("/sbin/agetty", "--reload").Run() },
+			Poll:   2 * time.Second, Log: log,
+		}
+		go con.Run(ctx)
+	}
+	upd := &update.Scheduler{
+		Settings: set, Provisioned: provisioned, LastPath: filepath.Join(*dataDir, update.LastFile),
+		Start:    func() error { return exec.Command("systemctl", "start", "--no-block", "d-lite-update.service").Run() },
+		Interval: 30 * time.Second, Log: log,
+	}
+	go upd.Run(ctx)
 	log.Info("d-lite-agent started", "version", version, "release", release, "status", "http://"+*listen+"/", "manage", *manageAddr)
 
 	if !provisioned() {
@@ -176,7 +194,15 @@ func run() error {
 			Reboot:        func() error { return exec.Command("systemctl", "reboot").Run() },
 			ApplyPassword: func() error { return exec.Command("systemctl", "restart", "d-lite-admin-password.service").Run() },
 			ApplyTimezone: setTimezone,
-			Log:           log,
+			SetSSH: func(on bool) error {
+				verb := "stop"
+				if on {
+					verb = "start"
+				}
+				return exec.Command("systemctl", verb, "ssh.service").Run()
+			},
+			LastUpdate: func() (update.Result, bool) { return update.Last(filepath.Join(*dataDir, update.LastFile)) },
+			Log:        log,
 		}
 		// The setup portal may still be releasing port 80: keep trying.
 		// The portal is optional: never stop the display for it.

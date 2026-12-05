@@ -43,3 +43,16 @@ func TestScreenOn(t *testing.T) {
 		}
 	}
 }
+
+func TestNextChange(t *testing.T) {
+	night := []settings.Schedule{{OnTime: "23:00", OffTime: "04:00"}}
+	if c, ok := NextChange(at(time.Saturday, "18:28"), night); !ok || c.Weekday() != time.Saturday || c.Format("15:04") != "23:00" {
+		t.Fatalf("off now: %v %v", c, ok)
+	}
+	if c, ok := NextChange(at(time.Saturday, "23:30"), night); !ok || c.Weekday() != time.Sunday || c.Format("15:04") != "04:00" {
+		t.Fatalf("on now: %v %v", c, ok)
+	}
+	if _, ok := NextChange(at(time.Saturday, "12:00"), nil); ok {
+		t.Fatal("no schedule should never change")
+	}
+}

@@ -2,7 +2,7 @@
 
 First-boot and recovery captive portal for Wi-Fi setup.
 
-On first boot the device opens a Wi-Fi network named `d-lite-setup-XXXX`, and the display shows its name. Join it with a phone and fill in the form: your Wi-Fi, timezone, and optionally an admin password and SSH key. The phone drops off the setup network while the device tests the Wi-Fi; if something fails, the setup network comes back with the error. When it works, the display shows a code to link the display to DAKboard.
+On first boot the device opens a Wi-Fi network named `d-lite-setup-XXXX`, and the display shows its name. Join it with a phone and fill in the form: your Wi-Fi, timezone, an admin password, and optionally an SSH key. The phone drops off the setup network while the device tests the Wi-Fi; if something fails, the setup network comes back with the error. When it works, the display shows a code to link the display to DAKboard.
 
 The setup network comes back only if the device cannot join its Wi-Fi. Losing internet does not bring it back.
 

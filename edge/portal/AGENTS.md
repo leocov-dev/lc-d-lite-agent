@@ -8,7 +8,7 @@ DAKboard linking is not part of setup: after the marker is written, `d-lite-agen
 
 ## Status
 - Exclusive AP-only mode: built and hardware-tested 2026-11-28 on the Zero 2 W with the old registration flow (join, promote, AP and captive conf removed, reboot comes up on `d-lite-wifi`). Not yet tested: WPA password network, wrong password.
-- D-Lite rework (2026-12-05): server registration, pairing code, device name, NTP wait and device UUID removed; timezone and optional admin password added. Unit-tested; not yet run on hardware.
+- D-Lite rework (2026-12-05): server registration, pairing code, device name, NTP wait and device UUID removed; timezone and admin password added (password required since 2026-12-05). Unit-tested; not yet run on hardware.
 - Concurrent AP + client mode: not planned (see plan).
 
 ## Stack
@@ -33,7 +33,7 @@ DAKboard linking is not part of setup: after the marker is written, `d-lite-agen
 ## Files
 Under `-data-dir`:
 - `d-lite/settings.json` – `timezone` key merged in (other keys kept), 0644. Read by `d-lite-agent`.
-- `admin/password-hash` – SHA-512 crypt, 0600, dir 0700. Optional; applied by `systemctl restart d-lite-admin-password.service`.
+- `admin/password-hash` – SHA-512 crypt, 0600, dir 0700. Required form field; applied by `systemctl restart d-lite-admin-password.service`.
 - `ssh/authorized_keys` – owner's public keys from the optional "SSH public key" form field (`internal/sshkeys`: plain keys only, no options, max 20). 0644 root. Written only when the field is non-empty, so recommissioning with it empty keeps existing keys. The image's sshd reads it for user `admin`; host keys live next to it (made by the image, not the portal).
 - `provisioning/complete` – written last. Portal exits 0 at start if present (unless `-force`); unit also has `ConditionPathExists=!`.
 
@@ -52,7 +52,7 @@ After a failure the form is refilled from memory (SSID, timezone, SSH keys; neve
 ## Form
 - Startup: `Scanner.Initial` scans (up to 3 tries, 2 s apart, while empty). Until it finishes the page is a "Searching for Wi-Fi networks" screen that refreshes every 2 s.
 - Network: `<select name=ssid>` of scanned networks (strongest first, unsupported security disabled) plus "Other network…" (`__other__`), which uses the `ssid_other` text box (hidden SSIDs, out of range). No scan results: just the text box. Works without JS; the inline script only hides the text box unless "Other" is chosen and updates the saved-password hint. Not a `<datalist>`: captive-sheet web views handle it badly.
-- Timezone: `<select>` from `zone1970.tab`, UTC first; the script preselects the phone's `Intl` timezone. Optional admin password with confirm (min 8). Optional SSH keys.
+- Timezone: `<select>` from `zone1970.tab`, UTC first; the script preselects the phone's `Intl` timezone. Required admin password with confirm (min 8). Optional SSH keys.
 - Done / working pages tell the user to look at the display for the link code.
 
 ## Rules

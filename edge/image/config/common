@@ -11,6 +11,10 @@ TIMEZONE_DEFAULT=Etc/UTC
 WPA_COUNTRY=US
 DISABLE_FIRST_BOOT_USER_RENAME=1
 DEPLOY_COMPRESSION=none
+# Free space on the root partition beyond pi-gen's 20%: the weekly update
+# (edge/image/AGENTS.md, "Updates") needs room for three new kernels and the
+# downloaded packages before the old ones are removed.
+export ROOT_SPARE_MB=600
 # Third partition: /data (see edge/image/AGENTS.md).
 export DATA_PART_SIZE_MB=64
 export DATA_PART_LABEL=d-lite-data

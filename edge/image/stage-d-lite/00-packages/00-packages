@@ -9,5 +9,8 @@ rfkill
 # Display: Cog (WPE WebKit) on DRM/KMS, HDMI-CEC for the screen schedule,
 # a fallback font for pages whose web fonts fail to load.
 cog
+# Cog's DRM platform dlopens libGLESv2.so.2 but does not depend on it: without
+# it Cog aborts at start ("Couldn't open libGLESv2.so.2").
+libgles2
 v4l-utils
 fonts-dejavu-core

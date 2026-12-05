@@ -69,11 +69,11 @@
     </select>
     <p class="muted">For the screen schedule and the nightly browser restart.</p>
 
-    <label for="admin_password">Admin password <span class="muted">(optional)</span></label>
-    <input id="admin_password" name="admin_password" type="password" minlength="8" maxlength="128" autocomplete="new-password">
+    <label for="admin_password">Admin password</label>
+    <input id="admin_password" name="admin_password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
     <label for="admin_confirm">Repeat admin password</label>
-    <input id="admin_confirm" name="admin_confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password">
-    <p class="muted">Protects the settings page at http://&lt;device-ip&gt;/ and is the <code>admin</code> console password. If you skip it, the settings page asks you to set one on first visit.</p>
+    <input id="admin_confirm" name="admin_confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+    <p class="muted">Protects the settings page at http://&lt;device-ip&gt;/ and is the <code>admin</code> console password. At least 8 characters.</p>
 
     <label for="ssh_keys">SSH public key <span class="muted">(optional)</span></label>
     <textarea id="ssh_keys" name="ssh_keys" rows="3" autocapitalize="none" spellcheck="false" placeholder="ssh-ed25519 AAAA... you@laptop">{{.Form.SSHKeys}}</textarea>
