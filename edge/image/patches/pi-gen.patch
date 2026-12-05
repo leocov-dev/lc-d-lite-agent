@@ -6,7 +6,7 @@ index aa5dd94..032ef1e 100755
  	EOF
  else
  	rm -f "${ROOTFS_DIR}/etc/xdg/autostart/piwiz.desktop"
-+	# Kiosk: the first-boot rename dialog has no use without rename and
++	# D-Lite: the first-boot rename dialog has no use without rename and
 +	# fails on the console-less image.
 +	on_chroot <<- EOF
 +		systemctl disable userconfig.service

@@ -1,5 +1,5 @@
 // Package sshkeys validates SSH public keys pasted into the setup form, so
-// the owner can log in to the kiosk afterwards (authorized_keys format).
+// the owner can log in to the device afterwards (authorized_keys format).
 package sshkeys
 
 import (

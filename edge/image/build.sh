@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the kiosk OS image with pi-gen in Docker.
+# Build the device OS image with pi-gen in Docker.
 # Usage: ./build.sh dev|prod
 # Output: dist/image/<variant>/ in the repo root (image, .info, logs).
 set -euo pipefail
@@ -13,7 +13,7 @@ PI_GEN_REPO=https://github.com/RPi-Distro/pi-gen.git
 PI_GEN_COMMIT=6e3ff62bfd9c690a6a3d1d7de259d5e0af40cb78 # master, trixie, 2026-11-06
 # Outside the repo: the repo is on iCloud (and has a space in its path),
 # and pi-gen refuses paths with spaces.
-WORK="${KIOSK_IMAGE_WORK:-$HOME/.cache/lc-display-cast-relay/image}"
+WORK="${DLITE_IMAGE_WORK:-$HOME/.cache/lc-display-cast-relay/image}"
 PI_GEN="$WORK/pi-gen"
 
 # pi-gen at the pinned commit, with our patch and stage.
@@ -24,7 +24,7 @@ git -C "$PI_GEN" fetch --quiet origin "$PI_GEN_COMMIT"
 git -C "$PI_GEN" checkout --quiet --force "$PI_GEN_COMMIT"
 git -C "$PI_GEN" clean --quiet -fdx -e deploy
 git -C "$PI_GEN" apply "$HERE/patches/pi-gen.patch"
-rsync -a --delete "$HERE/stage-kiosk/" "$PI_GEN/stage-kiosk/"
+rsync -a --delete "$HERE/stage-d-lite/" "$PI_GEN/stage-d-lite/"
 
 # CONTINUE=1 resumes on the work volume a failed run left behind, skipping
 # stages that already built (SKIP_STAGES, default stage0 stage1). CLEAN=1
@@ -36,8 +36,13 @@ fi
 
 # Portal binary and unit.
 make -C "$REPO/edge/portal" build-arm
-cp "$REPO/edge/portal/out/kiosk-portal" "$PI_GEN/stage-kiosk/03-portal/files/"
-cp "$REPO/edge/portal/deploy/kiosk-portal.service" "$PI_GEN/stage-kiosk/03-portal/files/"
+cp "$REPO/edge/portal/out/d-lite-portal" "$PI_GEN/stage-d-lite/03-portal/files/"
+cp "$REPO/edge/portal/deploy/d-lite-portal.service" "$PI_GEN/stage-d-lite/03-portal/files/"
+
+# Agent binary and units.
+make -C "$REPO/edge/agent" build-arm
+cp "$REPO/edge/agent/out/d-lite-agent-arm" "$PI_GEN/stage-d-lite/05-agent/files/d-lite-agent"
+cp "$REPO/edge/agent/deploy/d-lite-agent.service" "$PI_GEN/stage-d-lite/05-agent/files/"
 
 # Config. Holds the dev password. .dockerignore keeps it out of the pi-gen
 # Docker image; it is bind-mounted into the container instead. (Not -c: its
@@ -48,20 +53,20 @@ trap 'rm -f "$CONFIG"' EXIT
 umask 077
 {
 	cat "$HERE/config/common" "$HERE/config/$VARIANT"
-	echo "STAGE_LIST=\"stage0 stage1 stage-kiosk\""
+	echo "STAGE_LIST=\"stage0 stage1 stage-d-lite\""
 	if [ "$CONTINUE" = 1 ]; then echo "CLEAN=1"; fi
 	if [ "$VARIANT" = dev ]; then
 		# Serial console login uses PI_PASSWORD from the repo-root .env.
 		PI_PASSWORD="$(sed -n 's/^PI_PASSWORD=//p' "$REPO/.env" 2>/dev/null || true)"
 		[ -n "$PI_PASSWORD" ] || { echo "PI_PASSWORD missing from $REPO/.env" >&2; exit 1; }
-		PUBKEY="${KIOSK_SSH_PUBKEY:-$(cat "$HOME"/.ssh/id_ed25519.pub 2>/dev/null || cat "$HOME"/.ssh/id_rsa.pub)}"
+		PUBKEY="${DLITE_SSH_PUBKEY:-$(cat "$HOME"/.ssh/id_ed25519.pub 2>/dev/null || cat "$HOME"/.ssh/id_rsa.pub)}"
 		printf 'FIRST_USER_PASS=%q\n' "$PI_PASSWORD"
 		printf 'PUBKEY_SSH_FIRST_USER=%q\n' "$PUBKEY"
 	else
-		# Published default for console/serial login (admin / kiosk). The
+		# Published default for console/serial login (admin / d-lite). The
 		# on-device management portal can replace it via
 		# /data/admin/password-hash (see edge/image/AGENTS.md).
-		printf 'FIRST_USER_PASS=%q\n' "${KIOSK_DEFAULT_PASSWORD:-kiosk}"
+		printf 'FIRST_USER_PASS=%q\n' "${DLITE_DEFAULT_PASSWORD:-d-lite}"
 	fi
 } > "$CONFIG"
 umask 022

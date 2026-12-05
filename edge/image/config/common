@@ -1,9 +1,9 @@
 # pi-gen config shared by dev and prod. Sourced by build.sh and by pi-gen.
 # Exported variables reach the stage scripts.
-IMG_NAME=kiosk
+IMG_NAME=d-lite
 RELEASE=trixie
-PI_GEN_RELEASE="lc-display-cast-relay kiosk"
-TARGET_HOSTNAME=kiosk
+PI_GEN_RELEASE="d-lite"
+TARGET_HOSTNAME=d-lite
 LOCALE_DEFAULT=en_US.UTF-8
 KEYBOARD_KEYMAP=us
 KEYBOARD_LAYOUT="English (US)"
@@ -13,4 +13,4 @@ DISABLE_FIRST_BOOT_USER_RENAME=1
 DEPLOY_COMPRESSION=none
 # Third partition: /data (see edge/image/AGENTS.md).
 export DATA_PART_SIZE_MB=64
-export DATA_PART_LABEL=kioskdata
+export DATA_PART_LABEL=d-lite-data

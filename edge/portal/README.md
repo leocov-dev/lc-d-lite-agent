@@ -1,16 +1,16 @@
-# Provisioning portal
+# Setup portal
 
-First-boot and recovery captive portal. Sets up Wi-Fi and (being reworked) registers the display with DAKboard.
+First-boot and recovery captive portal for Wi-Fi setup.
 
-> Registration still targets the old backend (`/api/v1/devices/register`, pairing code). It is being replaced by DAKboard registration; see [../../.plan/dak-os-lite.md](../../.plan/dak-os-lite.md).
+On first boot the device opens a Wi-Fi network named `d-lite-setup-XXXX`, and the display shows its name. Join it with a phone and fill in the form: your Wi-Fi, timezone, and optionally an admin password and SSH key. The phone drops off the setup network while the device tests the Wi-Fi; if something fails, the setup network comes back with the error. When it works, the display shows a code to link the display to DAKboard.
 
-On first boot the kiosk opens a Wi-Fi network named `Kiosk-Setup-XXXX`. Join it with a phone, fill in the form, and the kiosk joins your Wi-Fi and registers with the server. The phone drops off the setup network while the kiosk tests the Wi-Fi; if something fails, the setup network comes back with the error.
+The setup network comes back only if the device cannot join its Wi-Fi. Losing internet does not bring it back.
 
 ## Build and test
 
 ```sh
 make test        # unit tests
-make build-arm   # out/kiosk-portal for Zero W / Zero 2 W
+make build-arm   # out/d-lite-portal for the Pi
 make deploy      # copy to the dev Pi from ../../.env
 ```
 
@@ -20,6 +20,6 @@ make deploy      # copy to the dev Pi from ../../.env
 go run ./cmd/portal -listen :8081 -data-dir /tmp/portal-data -dev-fake-network
 ```
 
-Open http://localhost:8081. Wi-Fi is faked; registration hits a real server.
+Open http://localhost:8081. Wi-Fi is faked.
 
 [AGENTS.md](AGENTS.md)

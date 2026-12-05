@@ -15,7 +15,7 @@ func TestParseScan(t *testing.T) {
 		`HomeNet:70:WPA2`,
 		`HomeNet:85:WPA2`,
 		`:90:WPA2`,
-		`Kiosk-Setup-AB12:99:`,
+		`d-lite-setup-AB12:99:`,
 		`Cafe\:Guest:40:`,
 		`Corp:60:WPA2 802.1X`,
 		`New:50:WPA3`,
@@ -40,12 +40,12 @@ func TestParseScan(t *testing.T) {
 }
 
 func TestKeyfile(t *testing.T) {
-	kf, err := Keyfile("kiosk-wifi-new", "u", "wlan0", Credentials{SSID: "Home Net", Password: `p\ss word`, KeyMgmt: SecWPAPSK})
+	kf, err := Keyfile("d-lite-wifi-new", "u", "wlan0", Credentials{SSID: "Home Net", Password: `p\ss word`, KeyMgmt: SecWPAPSK})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(kf)
-	for _, want := range []string{"id=kiosk-wifi-new\n", "ssid=Home Net\n", "key-mgmt=wpa-psk\n", `psk=p\\ss word` + "\n", "autoconnect=false\n"} {
+	for _, want := range []string{"id=d-lite-wifi-new\n", "ssid=Home Net\n", "key-mgmt=wpa-psk\n", `psk=p\\ss word` + "\n", "autoconnect=false\n"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}
@@ -103,7 +103,7 @@ func TestConnectCandidateKeepsPasswordOffCommandLine(t *testing.T) {
 			t.Fatalf("password on command line: %v", c)
 		}
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "kiosk-wifi-*.nmconnection"))
+	files, _ := filepath.Glob(filepath.Join(dir, "d-lite-wifi-*.nmconnection"))
 	if len(files) != 1 {
 		t.Fatalf("keyfiles: %v", files)
 	}
@@ -112,7 +112,7 @@ func TestConnectCandidateKeepsPasswordOffCommandLine(t *testing.T) {
 		t.Errorf("keyfile perm %v", st.Mode().Perm())
 	}
 	last := strings.Join(r.calls[len(r.calls)-1], " ")
-	if last != "nmcli -w 30 connection up id kiosk-wifi-new" {
+	if last != "nmcli -w 30 connection up id d-lite-wifi-new" {
 		t.Errorf("last call %q", last)
 	}
 }
@@ -134,7 +134,7 @@ func TestConnectCandidateClassifiesErrors(t *testing.T) {
 }
 
 func TestDeleteMissingIsNotAnError(t *testing.T) {
-	r := &fakeRunner{fail: map[string]string{"delete": "Error: unknown connection 'kiosk-wifi-new'."}}
+	r := &fakeRunner{fail: map[string]string{"delete": "Error: unknown connection 'd-lite-wifi-new'."}}
 	n := &NMCLI{Iface: "wlan0", Run: r.run}
 	if err := n.DeleteCandidate(context.Background()); err != nil {
 		t.Fatal(err)

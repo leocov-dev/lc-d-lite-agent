@@ -7,44 +7,36 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"lcdcr/edge/portal/internal/flow"
 	"lcdcr/edge/portal/internal/nm"
-	"lcdcr/edge/portal/internal/register"
 	"lcdcr/edge/portal/internal/state"
-	"lcdcr/edge/portal/internal/timesync"
 )
 
 type env struct {
 	srv  *httptest.Server
 	wifi *nm.Fake
-	reg  *fakeRegistrar
 	sc   *Scanner
-}
-
-type fakeRegistrar struct{ err error }
-
-func (r *fakeRegistrar) Probe(_ context.Context, base string) (string, error) { return base, nil }
-func (r *fakeRegistrar) Register(_ context.Context, _ string, req register.Request) (*register.Response, error) {
-	if r.err != nil {
-		return nil, r.err
-	}
-	return &register.Response{DeviceUUID: req.DeviceUUID, DeviceToken: "dt_x", APIBaseURL: "http://k/api/v1"}, nil
+	dir  string
 }
 
 func newEnv(t *testing.T, scan bool, nets ...nm.Network) *env {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	e := &env{wifi: &nm.Fake{Networks: nets}, reg: &fakeRegistrar{}}
+	e := &env{wifi: &nm.Fake{Networks: nets}, dir: t.TempDir()}
 	e.sc = &Scanner{WiFi: e.wifi, Log: log}
 	if scan {
 		e.sc.Initial(context.Background(), 1, 0)
 	}
-	f := flow.New(flow.Deps{WiFi: e.wifi, Clock: timesync.Always{}, Server: e.reg, Store: &state.Store{Dir: t.TempDir()}, Log: log,
-		DeviceUUID: "3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c", APSSID: "Kiosk-Setup-AB12", Security: e.sc.Security})
-	e.srv = httptest.NewServer(&Server{Flow: f, Scanner: e.sc, DeviceUUID: "3f2b8c1e-9a4d-4e7b-8c2a-1d5e6f7a8b9c", APSSID: "Kiosk-Setup-AB12", Log: log})
+	f := flow.New(flow.Deps{WiFi: e.wifi, Store: &state.Store{Dir: e.dir}, Log: log,
+		APSSID: "d-lite-setup-AB12", Security: e.sc.Security,
+		ValidTimezone: func(tz string) bool { _, err := time.LoadLocation(tz); return err == nil }})
+	e.srv = httptest.NewServer(&Server{Flow: f, Scanner: e.sc, APSSID: "d-lite-setup-AB12",
+		Zones: []string{"UTC", "America/New_York", "Europe/Berlin"}, Log: log})
 	t.Cleanup(e.srv.Close)
 	return e
 }
@@ -103,7 +95,7 @@ func TestLoadingScreenUntilFirstScan(t *testing.T) {
 func TestEmptyScanFallsBackToTypedName(t *testing.T) {
 	e := newEnv(t, true)
 	s := get(t, e.srv.URL+"/")
-	if strings.Contains(s, "<select") || !strings.Contains(s, `name="ssid_other"`) || !strings.Contains(s, "No networks found") {
+	if strings.Contains(s, `<select id="ssid"`) || !strings.Contains(s, `name="ssid_other"`) || !strings.Contains(s, "No networks found") {
 		t.Fatalf("want text input only:\n%s", s)
 	}
 }
@@ -132,36 +124,31 @@ func TestNetworkSelect(t *testing.T) {
 
 func TestOtherNetworkAndPrefill(t *testing.T) {
 	e := newEnv(t, true, homeNet)
-	e.reg.err = &register.APIError{Status: 410, Code: "pairing_code_expired"}
+	// Joining works, saving fails (settings path blocked): Wi-Fi is kept.
+	os.WriteFile(filepath.Join(e.dir, "d-lite"), []byte("x"), 0o644)
 	post(t, e.srv.URL+"/submit", url.Values{
-		"name": {"Lobby"}, "ssid": {"__other__"}, "ssid_other": {"Hidden Net"}, "password": {"pw-not-echoed-123"},
-		"server_url": {"http://k:8080"}, "pairing_code": {"abcd1234"},
+		"ssid": {"__other__"}, "ssid_other": {"Hidden Net"}, "password": {"pw-not-echoed-123"},
+		"timezone": {"Europe/Berlin"}, "admin_password": {"admin-not-echoed-1"}, "admin_confirm": {"admin-not-echoed-1"},
 	})
 	s := waitIdle(t, e)
-	if e.wifi.Candidate != nil || !strings.Contains(s, "expired") {
+	if !strings.Contains(s, "saving the timezone failed") {
 		t.Fatalf("want failure page:\n%s", s)
 	}
-	// Typed network refilled into the text box with Other selected, saved
-	// password offered, expired code cleared, password never echoed.
-	for _, want := range []string{`<option value="__other__" selected>`, `value="Hidden Net"`, `value="http://k:8080"`,
-		`value="Lobby"`, "Saved. Leave empty to reuse it", `data-saved-ssid="Hidden Net"`} {
+	for _, want := range []string{`<option value="__other__" selected>`, `value="Hidden Net"`,
+		`<option selected>Europe/Berlin</option>`, "Saved. Leave empty to reuse it", `data-saved-ssid="Hidden Net"`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	if strings.Contains(s, "pw-not-echoed-123") || strings.Contains(s, `value="ABCD-1234"`) {
-		t.Error("password or used code echoed")
+	if strings.Contains(s, "pw-not-echoed-123") || strings.Contains(s, "admin-not-echoed-1") {
+		t.Error("password echoed")
 	}
 	if t.Failed() {
 		t.Log(s)
 	}
-	// Retry with a new code and no password: joins with the saved one.
-	e.reg.err = nil
-	post(t, e.srv.URL+"/submit", url.Values{
-		"name": {"Lobby"}, "ssid": {"__other__"}, "ssid_other": {"Hidden Net"},
-		"server_url": {"http://k:8080"}, "pairing_code": {"wxyz-5678"},
-	})
-	if s := waitIdle(t, e); !strings.Contains(s, "Setup complete") {
+	os.Remove(filepath.Join(e.dir, "d-lite"))
+	post(t, e.srv.URL+"/submit", url.Values{"ssid": {"__other__"}, "ssid_other": {"Hidden Net"}, "timezone": {"Europe/Berlin"}})
+	if s := waitIdle(t, e); !strings.Contains(s, "Setup complete") || !strings.Contains(s, "Look at the display") {
 		t.Fatalf("retry did not finish:\n%s", s)
 	}
 	if c := e.wifi.Client; c == nil || c.SSID != "Hidden Net" || c.Password != "pw-not-echoed-123" {
@@ -178,7 +165,7 @@ func TestEveryPathServesPortal(t *testing.T) {
 		}
 		body, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if resp.StatusCode != 200 || !strings.Contains(string(body), "Kiosk setup") || !strings.Contains(string(body), "HomeNet") {
+		if resp.StatusCode != 200 || !strings.Contains(string(body), "D-Lite setup") || !strings.Contains(string(body), "HomeNet") {
 			t.Errorf("%s: %d\n%s", p, resp.StatusCode, body)
 		}
 	}
@@ -187,8 +174,8 @@ func TestEveryPathServesPortal(t *testing.T) {
 func TestValidationErrorReRendersWithoutPassword(t *testing.T) {
 	srv := newServer(t)
 	resp, err := http.PostForm(srv.URL+"/submit", url.Values{
-		"name": {"Lobby"}, "ssid": {"HomeNet"}, "password": {"pw-not-echoed-123"},
-		"server_url": {"https://k"}, "pairing_code": {"bad"},
+		"ssid": {"HomeNet"}, "password": {"pw-not-echoed-123"}, "timezone": {"America/New_York"},
+		"admin_password": {"admin-pw-123"}, "admin_confirm": {"different-123"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -196,10 +183,12 @@ func TestValidationErrorReRendersWithoutPassword(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	s := string(body)
-	if !strings.Contains(s, "Pairing code must be") || !strings.Contains(s, `value="Lobby"`) {
+	if !strings.Contains(s, "do not match") || !strings.Contains(s, `<option selected>America/New_York</option>`) {
 		t.Errorf("missing error or refill:\n%s", s)
 	}
-	if strings.Contains(s, "pw-not-echoed-123") {
-		t.Error("password echoed back")
+	for _, secret := range []string{"pw-not-echoed-123", "admin-pw-123", "different-123"} {
+		if strings.Contains(s, secret) {
+			t.Errorf("%s echoed back", secret)
+		}
 	}
 }

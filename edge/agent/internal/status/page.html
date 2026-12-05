@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" style="height:100%;background:#000">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-Lite</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #000; color: #ddd;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; align-items: center; justify-content: center; text-align: center; }
+  main { max-width: 52rem; padding: 2rem; }
+  h1 { font-weight: 300; font-size: 2.4rem; margin: 0 0 2rem; }
+  .code { display: inline-block; font: 600 5rem/1 ui-monospace, Menlo, monospace;
+    letter-spacing: .4em; padding: 1.5rem 1rem 1.5rem 1.4em; border-radius: 1rem; background: #333; color: #fff; }
+  ol { text-align: left; display: inline-block; font-size: 1.5rem; line-height: 2.2rem; margin: 2.5rem 0 0; }
+  .muted { color: #888; font-size: 1.2rem; margin-top: 2rem; }
+  strong { color: #fff; }
+</style>
+</head>
+<body>
+<main id="main">
+{{if .SetupPending}}
+  <h1>Set up this display</h1>
+  <ol>
+    <li>On your phone, join the Wi-Fi network <strong>{{.SetupSSID}}</strong></li>
+    <li>A setup page opens (if not, open <strong>http://10.42.0.1/</strong>)</li>
+    <li>Choose your Wi-Fi network and enter its password</li>
+  </ol>
+  <p class="muted">This screen then shows a code to link the display to DAKboard.</p>
+{{else if eq .Phase "linking"}}{{if .Code}}
+  <h1>Link this display to DAKboard</h1>
+  <div class="code">{{.Code}}</div>
+  <ol>
+    <li>On a phone or computer, sign in at <strong>dakboard.com</strong></li>
+    <li>Open <strong>Displays &amp; Devices</strong> and click <strong>Add</strong></li>
+    <li>Give it a name, enter the code above, and click <strong>Save Changes</strong></li>
+  </ol>
+{{else}}
+  <h1>Connecting to DAKboard…</h1>
+  {{if .LastError}}<p class="muted">Retrying. Check the network connection.</p>{{end}}
+{{end}}{{else if eq .Phase "linked"}}
+  <h1 id="linked-msg">Loading your DAKboard screen…</h1>
+  <p class="muted" id="offline" hidden>No internet connection. Retrying…</p>
+{{else}}
+  <h1>Starting…</h1>
+{{end}}
+</main>
+<script>
+  // Re-render on any state change. Once linked, d-lite-agent restarts the
+  // browser on the DAKboard screen as soon as DAKboard is reachable; this
+  // page only says whether the network is there.
+  var last = {phase: {{.Phase}}, code: {{.Code}}, last_error: {{.LastError}}, setup_pending: {{.SetupPending}}};
+  function showOnline() {
+    fetch('/online.json', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (o) {
+      var off = document.getElementById('offline'), msg = document.getElementById('linked-msg');
+      if (off) { off.hidden = o.online; }
+      if (msg) { msg.textContent = o.online ? 'Loading your DAKboard screen…' : 'Waiting for the network…'; }
+    }).catch(function () {});
+  }
+  function check() {
+    fetch('/state.json', {cache: 'no-store'}).then(function (r) { return r.json(); }).then(function (s) {
+      if (s.setup_pending !== last.setup_pending || s.phase !== last.phase || s.code !== last.code || !!s.last_error !== !!last.last_error) { window.location.reload(); return; }
+      if (s.phase === 'linked') { showOnline(); }
+    }).catch(function () {}).finally(function () { setTimeout(check, 3000); });
+  }
+  setTimeout(check, 1000);
+</script>
+</body>
+</html>

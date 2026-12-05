@@ -1,0 +1,31 @@
+# --- D-Lite ---
+# One image for Zero W, Zero 2 W, Pi 3, Pi 4 and Pi 5. Userland is 32-bit
+# (armhf) everywhere. Kernel: 32-bit where the board has one (v6 on Zero W,
+# v7 on Zero 2 W and Pi 3: less memory), 64-bit v8 on Pi 4 and Pi 5, like
+# stock Raspberry Pi OS 32-bit (no 32-bit kernel for Pi 4 in trixie, none
+# at all for Pi 5).
+arm_64bit=0
+# Serial console on GPIO14/15.
+enable_uart=1
+# HDMI on even when the display is off or connected late. No forced mode:
+# d-lite-agent picks the display's native mode (up to 1920 wide by default).
+# video= in cmdline.txt keeps 1920x1080 only as the no-EDID fallback.
+hdmi_force_hotplug=1
+# No camera or DSI panel on a D-Lite device.
+camera_auto_detect=0
+display_auto_detect=0
+dtparam=audio=off
+
+# Bluetooth off (unused). Before Pi 5 this also moves the serial console to
+# the PL011 UART; Pi 5 has its own overlay.
+[pi0]
+dtoverlay=disable-bt
+[pi3]
+dtoverlay=disable-bt
+[pi4]
+arm_64bit=1
+dtoverlay=disable-bt
+[pi5]
+arm_64bit=1
+dtoverlay=disable-bt-pi5
+[all]

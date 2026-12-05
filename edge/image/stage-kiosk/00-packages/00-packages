@@ -1,8 +1,0 @@
-network-manager
-wpasupplicant
-firmware-brcm80211
-raspberrypi-sys-mods
-overlayroot
-ca-certificates
-iw
-rfkill

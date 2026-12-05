@@ -4,68 +4,61 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
-
-	"lcdcr/edge/portal/internal/uuid"
 )
 
-func TestUUIDCreatedOnceAndPersisted(t *testing.T) {
-	s := &Store{Dir: t.TempDir()}
-	id, created, err := s.LoadOrCreateUUID()
-	if err != nil || !created || !uuid.IsV4(id) {
-		t.Fatalf("first: id=%q created=%v err=%v", id, created, err)
-	}
-	id2, created2, err := s.LoadOrCreateUUID()
-	if err != nil || created2 || id2 != id {
-		t.Fatalf("second: id=%q created=%v err=%v", id2, created2, err)
-	}
-	st, _ := os.Stat(filepath.Join(s.Dir, "identity"))
-	if st.Mode().Perm() != 0o700 {
-		t.Errorf("identity dir perm %v", st.Mode().Perm())
-	}
-}
-
-func TestMalformedUUIDIsAnError(t *testing.T) {
-	s := &Store{Dir: t.TempDir()}
-	os.MkdirAll(filepath.Join(s.Dir, "identity"), 0o700)
-	os.WriteFile(filepath.Join(s.Dir, uuidFile), []byte("not-a-uuid\n"), 0o644)
-	if _, _, err := s.LoadOrCreateUUID(); err == nil {
-		t.Fatal("expected error")
-	}
-}
-
-func TestSaveRegistrationAndComplete(t *testing.T) {
+func TestCompleteMarker(t *testing.T) {
 	s := &Store{Dir: t.TempDir()}
 	if s.Complete() {
-		t.Fatal("complete before marker")
+		t.Fatal("complete before marking")
 	}
-	tok := "dt_" + strings.Repeat("a", 43)
-	err := s.SaveRegistration(tok, Device{DeviceUUID: uuid.NewV4(), DeviceName: "Lobby",
-		APIBaseURL: "https://x/api/v1", MQTT: json.RawMessage(`{"url":"mqtts://x"}`), Config: json.RawMessage(`{}`)})
-	if err != nil {
+	if err := s.MarkComplete(); err != nil {
 		t.Fatal(err)
 	}
-	st, _ := os.Stat(filepath.Join(s.Dir, tokenFile))
-	if st.Mode().Perm() != 0o600 {
-		t.Errorf("token perm %v", st.Mode().Perm())
+	if !s.Complete() {
+		t.Fatal("not complete after marking")
 	}
-	b, _ := os.ReadFile(filepath.Join(s.Dir, deviceFile))
-	if strings.Contains(string(b), tok) {
-		t.Error("token leaked into device.json")
+}
+
+func TestSaveTimezoneKeepsOtherKeys(t *testing.T) {
+	dir := t.TempDir()
+	s := &Store{Dir: dir}
+	os.MkdirAll(filepath.Join(dir, "d-lite"), 0o755)
+	os.WriteFile(filepath.Join(dir, settingsFile), []byte(`{"orientation": 90, "timezone": "UTC"}`), 0o644)
+	if err := s.SaveTimezone("Europe/Berlin"); err != nil {
+		t.Fatal(err)
 	}
-	var d Device
-	if err := json.Unmarshal(b, &d); err != nil || d.DeviceName != "Lobby" || d.RegisteredAt == "" {
-		t.Fatalf("device.json: %s %v", b, err)
+	var m map[string]any
+	b, _ := os.ReadFile(filepath.Join(dir, settingsFile))
+	if err := json.Unmarshal(b, &m); err != nil || m["timezone"] != "Europe/Berlin" || m["orientation"] != float64(90) {
+		t.Fatalf("%s %v", b, err)
 	}
-	if err := s.MarkComplete(); err != nil || !s.Complete() {
-		t.Fatalf("MarkComplete: %v", err)
+}
+
+func TestSaveTimezoneNewFile(t *testing.T) {
+	dir := t.TempDir()
+	if err := (&Store{Dir: dir}).SaveTimezone("America/New_York"); err != nil {
+		t.Fatal(err)
 	}
-	// No temp files left behind.
-	filepath.Walk(s.Dir, func(p string, _ os.FileInfo, _ error) error {
-		if strings.Contains(filepath.Base(p), ".tmp-") {
-			t.Errorf("leftover temp file %s", p)
-		}
-		return nil
-	})
+	b, _ := os.ReadFile(filepath.Join(dir, settingsFile))
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	if m["timezone"] != "America/New_York" {
+		t.Fatalf("%s", b)
+	}
+}
+
+func TestSaveAdminPasswordHash(t *testing.T) {
+	dir := t.TempDir()
+	s := &Store{Dir: dir}
+	if err := s.SaveAdminPasswordHash("plain"); err == nil {
+		t.Fatal("accepted a non-hash")
+	}
+	if err := s.SaveAdminPasswordHash("$6$salt$abc"); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(filepath.Join(dir, hashFile))
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("%v %v", fi, err)
+	}
 }

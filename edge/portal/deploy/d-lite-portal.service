@@ -1,0 +1,17 @@
+[Unit]
+Description=d-lite setup portal (commissioning)
+After=NetworkManager.service
+Wants=NetworkManager.service
+# State and NM keyfiles live on the config partition.
+RequiresMountsFor=/data /etc/NetworkManager/system-connections
+# Only until commissioning completes. Independent of the display and registration services.
+ConditionPathExists=!/data/provisioning/complete
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/d-lite-portal
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

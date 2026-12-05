@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-Lite settings</title>
+<style>
+  :root { color-scheme: light dark; --b: #8884; --ok: #2a7d3a; --err: #b3261e; }
+  body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+  h1 { font-size: 1.5rem; margin: .5rem 0 1rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+  section { border: 1px solid var(--b); border-radius: .6rem; padding: 1rem; margin: 0 0 1rem; }
+  label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+  input[type=password], input[type=time], select { font: inherit; padding: .35rem .45rem; border-radius: .35rem; border: 1px solid var(--b); }
+  select { max-width: 100%; }
+  button { font: inherit; padding: .45rem .9rem; border-radius: .4rem; border: 1px solid var(--b); cursor: pointer; }
+  button.primary { background: #1f6feb; color: #fff; border-color: #1f6feb; }
+  .box { padding: .6rem .8rem; border-radius: .4rem; margin: 0 0 1rem; }
+  .ok { background: #2a7d3a22; border: 1px solid var(--ok); }
+  .err { background: #b3261e22; border: 1px solid var(--err); }
+  .muted { opacity: .7; font-size: .9rem; }
+  .warn { color: var(--err); font-size: .9rem; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; }
+  dt { font-weight: 600; } dd { margin: 0; }
+  .sched { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--b); }
+  .days label { display: inline; font-weight: normal; margin: 0 .3rem 0 0; }
+  .row { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+  form.inline { display: inline; }
+</style>
+</head>
+<body>
+<h1>D-Lite settings</h1>
+{{if .Msg}}<div class="box ok">{{.Msg}}</div>{{end}}
+{{if .Err}}<div class="box err">{{.Err}}</div>{{end}}
+
+{{if .NeedSetup}}
+<section>
+  <h2>Set an admin password</h2>
+  <p>This device has no admin password yet. It protects this page and is also the password for the <code>admin</code> console login.</p>
+  <form method="post" action="/setup-password">
+    <label for="pw">New password</label><input id="pw" type="password" name="password" minlength="8" autocomplete="new-password" required>
+    <label for="pw2">Repeat it</label><input id="pw2" type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+    <p><button class="primary">Set password</button></p>
+  </form>
+</section>
+{{else if .NeedLogin}}
+<section>
+  <h2>Sign in</h2>
+  <form method="post" action="/login">
+    <label for="pw">Admin password</label><input id="pw" type="password" name="password" autocomplete="current-password" autofocus required>
+    <p><button class="primary">Sign in</button></p>
+  </form>
+</section>
+{{else}}
+<section>
+  <h2>Status</h2>
+  <dl>
+    <dt>DAKboard</dt><dd>{{.LinkStatus}}{{if .LastCheckIn}} <span class="muted">(last check-in {{.LastCheckIn}})</span>{{end}}</dd>
+    <dt>Screen</dt><dd>{{if .ScreenOn}}On{{else}}Off (schedule){{end}}</dd>
+    <dt>Addresses</dt><dd>{{range .IPs}}{{.}}<br>{{else}}none{{end}}</dd>
+    {{if .MemTotal}}<dt>Memory</dt><dd>{{.MemAvail}} MB free of {{.MemTotal}} MB</dd>{{end}}
+    <dt>Version</dt><dd>{{.Version}}</dd>
+  </dl>
+</section>
+
+<form method="post" action="/settings">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<section>
+  <h2>Display</h2>
+  <label for="orientation">Orientation</label>
+  <select id="orientation" name="orientation">
+    {{$o := .Settings.Orientation}}{{range .Orients}}<option value="{{.}}"{{if eq . $o}} selected{{end}}>{{if eq . 0}}Landscape (0°){{else if eq . 90}}Portrait, rotated 90° clockwise{{else if eq . 180}}Landscape, upside down (180°){{else}}Portrait, rotated 270° clockwise{{end}}</option>{{end}}
+  </select>
+  <p class="muted">Match your DAKboard screen's layout: a portrait screen on a landscape display needs 90° or 270°. A mismatch also costs a lot of CPU and memory.</p>
+
+  <label for="video_mode">Resolution</label>
+  <select id="video_mode" name="video_mode">
+    <option value=""{{if .AutoMode}} selected{{end}}>Automatic (display's native, up to 1920 wide)</option>
+    {{range .Modes}}<option value="{{.Name}}"{{if .Selected}} selected{{end}}>{{.Name}}{{if .Warning}} ⚠{{end}}</option>{{end}}
+  </select>
+  {{range .Modes}}{{if .Warning}}<p class="warn">⚠ {{.Warning}}</p>{{end}}{{end}}
+
+  <label for="timezone">Timezone</label>
+  <select id="timezone" name="timezone">
+    <option value=""{{if not .Settings.Timezone}} selected{{end}}>Not set (UTC)</option>
+    {{$tz := .Settings.Timezone}}{{range .Zones}}<option{{if eq . $tz}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+  <p class="muted">Used for the screen schedule and the nightly browser restart (midnight).</p>
+</section>
+
+<section>
+  <h2>Screen on/off schedule</h2>
+  <p class="muted">Turns the display off and on: the HDMI signal goes off (and the display to standby, if it supports HDMI-CEC), and the browser pauses until the screen is back on. With no schedule the screen stays on. Leave a row's times empty to remove it; no days ticked means every day.</p>
+  {{$days := .Weekdays}}
+  {{range .Schedules}}{{$row := .}}
+  <div class="sched">
+    <span>On <input type="time" name="on_{{.Index}}" value="{{.OnTime}}"></span>
+    <span>Off <input type="time" name="off_{{.Index}}" value="{{.OffTime}}"></span>
+    <span class="days">{{range $i, $d := $days}}<label><input type="checkbox" name="days_{{$row.Index}}" value="{{$i}}"{{if has $row.Days $i}} checked{{end}}>{{$d}}</label>{{end}}</span>
+  </div>
+  {{end}}
+</section>
+<p><button class="primary">Save settings</button></p>
+</form>
+
+<section>
+  <h2>Admin password</h2>
+  <form method="post" action="/password">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <label for="cur">Current password</label><input id="cur" type="password" name="current" autocomplete="current-password" required>
+    <label for="npw">New password</label><input id="npw" type="password" name="password" minlength="8" autocomplete="new-password" required>
+    <label for="npw2">Repeat it</label><input id="npw2" type="password" name="confirm" minlength="8" autocomplete="new-password" required>
+    <p><button>Change password</button></p>
+  </form>
+</section>
+
+<section>
+  <h2>Device</h2>
+  <div class="row">
+    <form class="inline" method="post" action="/relink" onsubmit="return confirm('Unlink from DAKboard and show a new link code on the display?')">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><button>Relink to DAKboard</button></form>
+    <form class="inline" method="post" action="/reboot" onsubmit="return confirm('Reboot now?')">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><button>Reboot</button></form>
+    <form class="inline" method="post" action="/logout">
+      <input type="hidden" name="csrf" value="{{.CSRF}}"><button>Sign out</button></form>
+  </div>
+</section>
+{{end}}
+</body>
+</html>

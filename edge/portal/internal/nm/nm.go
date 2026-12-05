@@ -2,9 +2,9 @@
 //
 // Connection names:
 //
-//	kiosk-setup     open setup AP, ipv4.method shared on 10.42.0.1/24
-//	kiosk-wifi-new  candidate client profile while it is being validated
-//	kiosk-wifi      promoted client profile, autoconnect on
+//	d-lite-setup     open setup AP, ipv4.method shared on 10.42.0.1/24
+//	d-lite-wifi-new  candidate client profile while it is being validated
+//	d-lite-wifi      promoted client profile, autoconnect on
 //
 // The Wi-Fi password never appears on a command line: candidate profiles are
 // written as keyfiles (0600) and loaded with `nmcli connection load`.
@@ -26,9 +26,9 @@ import (
 )
 
 const (
-	APConn        = "kiosk-setup"
-	ClientConn    = "kiosk-wifi"
-	CandidateConn = "kiosk-wifi-new"
+	APConn        = "d-lite-setup"
+	ClientConn    = "d-lite-wifi"
+	CandidateConn = "d-lite-wifi-new"
 
 	// APAddress is fixed: the captive DNS file applies to every NM shared
 	// network, so it must always point here (Spike 5).
@@ -137,7 +137,7 @@ func (n *NMCLI) ConnectCandidate(ctx context.Context, c Credentials, timeout tim
 	}
 	// Unique file name: a promoted profile keeps its file, so a later
 	// commissioning run must not overwrite it.
-	path := filepath.Join(n.KeyfileDir, "kiosk-wifi-"+uuid.NewV4()[:8]+".nmconnection")
+	path := filepath.Join(n.KeyfileDir, "d-lite-wifi-"+uuid.NewV4()[:8]+".nmconnection")
 	if err := atomicfile.WriteFile(path, kf, 0o600); err != nil {
 		return fmt.Errorf("write keyfile: %w", err)
 	}
@@ -198,7 +198,7 @@ func ParseScan(out string) []Network {
 	var order []string
 	for line := range strings.SplitSeq(out, "\n") {
 		f := splitTerse(line)
-		if len(f) != 3 || f[0] == "" || strings.HasPrefix(f[0], "Kiosk-Setup-") {
+		if len(f) != 3 || f[0] == "" || strings.HasPrefix(f[0], "d-lite-setup-") {
 			continue
 		}
 		sig, _ := strconv.Atoi(f[1])

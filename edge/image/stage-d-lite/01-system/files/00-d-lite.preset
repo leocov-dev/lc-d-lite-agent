@@ -1,0 +1,9 @@
+# D-Lite: no unit is enabled by preset. Units are enabled explicitly at
+# image build time (stage-d-lite) or by their Debian package scripts.
+#
+# On a systemd "first boot" (empty /etc/machine-id) systemd runs
+# "preset-all" (enable-only), which would turn on systemd-networkd,
+# networkd-wait-online, ssh.socket, userconfig and others next to
+# NetworkManager. The initramfs hook d-lite-machine-id normally prevents
+# first boots; this file covers the case where it could not.
+disable *

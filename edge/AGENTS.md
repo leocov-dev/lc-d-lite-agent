@@ -7,7 +7,7 @@ Everything that runs on the Pi Zero 2 W. Constraints apply to all units: 512 MB 
 ## Units
 - `image/`: builds the OS image that bundles the other units.
 - `portal/`: Go. Commissioning and recovery. Must stay independent of the display. Registration code inside targets the deleted backend and is being replaced (see its AGENTS.md).
-- Planned: `display/` (browser launch), `checkin/` (DAKboard check-in), `manage/` (on-device management portal).
+- `agent/`: Go, `d-lite-agent`. DAKboard link and check-in, local link-code page. Browser supervision and management portal will be added here (one process).
 
 ## Rules
 - Performance first: measure RAM and CPU before adding anything to the image.

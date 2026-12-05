@@ -1,4 +1,4 @@
-// Command portal is the kiosk setup portal: first-boot and recovery
+// Command portal is the device setup portal: first-boot and recovery
 // commissioning over a setup Wi-Fi AP. See ../../AGENTS.md.
 package main
 
@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -19,16 +20,14 @@ import (
 
 	"lcdcr/edge/portal/internal/flow"
 	"lcdcr/edge/portal/internal/nm"
-	"lcdcr/edge/portal/internal/register"
 	"lcdcr/edge/portal/internal/state"
-	"lcdcr/edge/portal/internal/timesync"
 	"lcdcr/edge/portal/internal/web"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "0.1.0-dev"
 
-const captiveConf = "kiosk-captive.conf"
+const captiveConf = "d-lite-captive.conf"
 
 func main() {
 	if err := run(); err != nil {
@@ -44,7 +43,7 @@ func run() error {
 		iface      = flag.String("iface", "wlan0", "Wi-Fi interface")
 		keyfileDir = flag.String("nm-keyfile-dir", "/etc/NetworkManager/system-connections", "NetworkManager keyfile directory")
 		dnsmasqDir = flag.String("dnsmasq-dir", "/etc/NetworkManager/dnsmasq-shared.d", "NetworkManager shared-mode dnsmasq config directory")
-		hwModel    = flag.String("hardware-model", "", "override board model (raspberry-pi-zero-w | raspberry-pi-zero-2-w)")
+		zoneDir    = flag.String("zoneinfo", "/usr/share/zoneinfo", "timezone database")
 		force      = flag.Bool("force", false, "run even if provisioning is already complete (recommissioning)")
 		fakeNet    = flag.Bool("dev-fake-network", false, "DEV ONLY: fake NetworkManager and clock, for running the UI off-device")
 		showVer    = flag.Bool("version", false, "print version and exit")
@@ -58,25 +57,17 @@ func run() error {
 	slog.SetDefault(log)
 
 	store := &state.Store{Dir: *dataDir}
-	deviceUUID, created, err := store.LoadOrCreateUUID()
-	if err != nil {
-		return fmt.Errorf("device identity: %w", err)
-	}
-	log.Info("device identity", "device_uuid", deviceUUID, "created", created, "version", version)
+	log.Info("D-Lite setup portal", "version", version)
 	if store.Complete() && !*force {
 		log.Info("provisioning already complete; nothing to do")
 		return nil
 	}
 
-	model := *hwModel
-	if model == "" {
-		model = detectModel()
-	}
-
 	var (
-		wifi   nm.WiFi
-		clock  timesync.Checker
-		apSSID string
+		wifi       nm.WiFi
+		apSSID     string
+		applyTZ    func(string) error
+		applyAdmin func() error
 	)
 	if *fakeNet {
 		log.Warn("dev mode: fake network, nothing on this machine is changed")
@@ -85,16 +76,16 @@ func run() error {
 			{SSID: "Cafe Guest", Signal: 55, Security: nm.SecOpen},
 			{SSID: "Office", Signal: 40, Security: nm.SecSAE},
 		}}
-		clock = timesync.Always{}
-		apSSID = "Kiosk-Setup-DEV0"
+		apSSID = "d-lite-setup-DEV0"
 	} else {
 		wifi = &nm.NMCLI{Iface: *iface, KeyfileDir: *keyfileDir, Run: nm.ExecRunner}
-		clock = timesync.Timedatectl{}
+		applyTZ = func(tz string) error { return exec.Command("timedatectl", "set-timezone", tz).Run() }
+		applyAdmin = func() error { return exec.Command("systemctl", "restart", "d-lite-admin-password.service").Run() }
 		suffix, err := macSuffix(*iface)
 		if err != nil {
 			return err
 		}
-		apSSID = "Kiosk-Setup-" + suffix
+		apSSID = "d-lite-setup-" + suffix
 		if err := writeCaptiveConf(*dnsmasqDir); err != nil {
 			return fmt.Errorf("captive DNS config: %w", err)
 		}
@@ -112,13 +103,22 @@ func run() error {
 	go scanner.Initial(ctx, 3, 2*time.Second)
 
 	f := flow.New(flow.Deps{
-		WiFi: wifi, Clock: clock, Server: register.NewClient(), Store: store, Log: log,
-		DeviceUUID: deviceUUID, HardwareModel: model, SoftwareVersion: strings.TrimPrefix(version, "v"),
-		APSSID: apSSID, Security: scanner.Security,
+		WiFi: wifi, Store: store, Log: log, APSSID: apSSID, Security: scanner.Security,
+		ValidTimezone: func(tz string) bool {
+			if tz == "UTC" {
+				return true
+			}
+			if strings.Contains(tz, "..") || strings.HasPrefix(tz, "/") {
+				return false
+			}
+			_, err := time.LoadLocation(tz)
+			return err == nil
+		},
+		ApplyTimezone: applyTZ, ApplyAdminPassword: applyAdmin,
 	})
 	srv := &http.Server{
 		Addr:              *listen,
-		Handler:           &web.Server{Flow: f, Scanner: scanner, DeviceUUID: deviceUUID, APSSID: apSSID, Log: log},
+		Handler:           &web.Server{Flow: f, Scanner: scanner, APSSID: apSSID, Zones: web.Zones(*zoneDir), Log: log},
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ln, err := net.Listen("tcp", *listen)
@@ -170,21 +170,13 @@ func macSuffix(iface string) (string, error) {
 	return mac[len(mac)-4:], nil
 }
 
-func detectModel() string {
-	b, _ := os.ReadFile("/proc/device-tree/model")
-	if strings.Contains(string(b), "Zero 2 W") {
-		return "raspberry-pi-zero-2-w"
-	}
-	return "raspberry-pi-zero-w"
-}
-
 // writeCaptiveConf makes NM's shared-mode dnsmasq resolve every name to the
 // AP. It applies to every shared network, hence the fixed AP address.
 func writeCaptiveConf(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	body := "# kiosk portal: resolve every name to the setup AP (captive portal detection)\naddress=/#/" + nm.APAddress + "\n"
+	body := "# D-Lite portal: resolve every name to the setup AP (captive portal detection)\naddress=/#/" + nm.APAddress + "\n"
 	return os.WriteFile(filepath.Join(dir, captiveConf), []byte(body), 0o644)
 }
 

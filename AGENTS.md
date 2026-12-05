@@ -4,7 +4,7 @@ Agent-facing notes for this repo. Human overview is in [README.md](README.md).
 
 ## Status
 
-Branch `feature/dak-os-lite`: a lightweight reimagining of DAKboard's DAK OS. Edge only, no backend of our own. Built and reusable (from `main`): `edge/image` (pi-gen dev and prod images, read-only root, `/data`, admin access, verified on the Zero 2 W) and `edge/portal` (captive portal, exclusive AP-only Wi-Fi setup). Not built: browser display, DAKboard registration/check-in, on-device management portal. Plan: `.plan/dak-os-lite.md`. Phases: `.plan/phases.md`. Hardware data: `.plan/zero-w-spike-results.md` (from the old design; the PNG/DRM sections no longer apply). Read the plan before design decisions; do not contradict settled decisions without asking.
+Project **D-Lite** (branch `feature/dak-os-lite`): a lightweight alternative to DAKboard's DAK OS. Edge only, no backend of our own. Built and reusable (from `main`): `edge/image` (pi-gen dev and prod images, read-only root, `/data`, admin access, verified on the Zero 2 W) and `edge/portal` (captive portal, exclusive AP-only Wi-Fi setup; reworked for D-Lite: timezone and admin password, no registration). `edge/agent` (`d-lite-agent`): DAKboard link and check-in, Cog supervision, screen schedule, management portal on :80; run on the test Pi (old image plus packages), not yet from a freshly built D-Lite image. Not done: image rebuild and full flash-to-DAKboard test, hardening (Phase 7). Plan: `.plan/d-lite.md`. Phases: `.plan/phases.md`. Hardware data: `.plan/zero-w-spike-results.md` (from the old design; the PNG/DRM sections no longer apply). Read the plan before design decisions; do not contradict settled decisions without asking.
 
 ## Goal
 
@@ -12,21 +12,24 @@ Display a DAKboard page on a Pi Zero 2 W (512 MB) with the best performance poss
 
 ## Architecture summary
 
-- **Device:** Raspberry Pi Zero 2 W only (original Zero W is a future stretch goal; do not optimize or test for it). Raspberry Pi OS Lite 32-bit (trixie), HDMI.
-- **Display:** a browser renders the DAKboard `display_url` (a live public web page). This branch overrides the old "no browser" rule. Browser choice is open: Cog/WPE WebKit on DRM/KMS vs Chromium, decided by a measured spike.
+- **Device:** one image for Pi Zero W, Zero 2 W, Pi 3, Pi 4 and Pi 5 (32-bit userland; v8 kernel on Pi 4/5). Optimize and test on the Zero 2 W (512 MB); other boards must boot and work, not be tuned for. Raspberry Pi OS Lite 32-bit (trixie), HDMI.
+- **Agent:** one Go binary, `d-lite-agent` (`edge/agent`): DAKboard link and check-in now; browser supervision and the management portal later, as packages of the same process. Setup portal stays separate.
+- **Display:** a browser renders the DAKboard `display_url` (a live public web page). This branch overrides the old "no browser" rule. Browser: Cog/WPE WebKit on DRM/KMS, chosen by a measured spike on the Zero 2 W (Chromium could not render the page; results in the plan). Resolution defaults to native, capped at 1920 wide; the user may pick any display mode (warn on low RAM, never block: larger Pis must work); orientation must match the DAKboard screen; never enable WebKit GPU painting (it hangs the Pi).
 - **Filesystem:** read-only root and boot. Small writable `/data` only (Wi-Fi profiles, identity, DAKboard serial/id, settings). Browser profile, cache, logs and temp in RAM. Config writes: temp file, flush, atomic rename.
 - **Setup:** NetworkManager; captive portal in exclusive AP-only mode (radio is AP or client, not both). Registration should be automatic or near it, in or right after the portal.
-- **Registration (DAKboard), two levels:** Level 1 (build first): user enters a DAKboard private screen URL in the setup portal. Level 2 (after capture with the owner): device registers as a DAKboard device via `/link/DAKOS` and checks in with `POST https://dakboard.com/api/2/devices/connect`. Details in the plan.
-- **Management portal:** planned on-device web UI (orientation, resolution, screen schedule, screen URL, timezone, admin password, reboot), reached at `http://kiosk-xxxx.local` (mDNS).
-- **Language:** Go for all our edge code. The browser itself is a packaged C/C++ program (Cog/WPE or Chromium), launched by a Go service. Static `CGO_ENABLED=0 GOARCH=arm GOARM=6` builds. **No cgo without asking the owner first**, only when there is no alternative.
-- **Audience:** home OSS project for tinkerers and homelabbers. Devices stay enterable: user `admin`, console/serial password (default `kiosk`), key-only SSH with keys from the setup portal, `kiosk-overlay off` for maintenance. Details in `edge/image/AGENTS.md`.
+- **Registration (DAKboard):** `d-lite-agent` shows a link code on the display, the user enters it at dakboard.com, the agent stores `serial`/`id`/display URL in `/data/dakboard/identity.json` and checks in with `POST https://dakboard.com/api/2/devices/connect`. Protocol captured and documented in the plan.
+- **Management portal:** planned on-device web UI (orientation, resolution, screen schedule, screen URL, timezone, admin password, reboot), served by `d-lite-agent` at `http://<device IP>/` (DAKboard's "View Device Settings" links there).
+- **Language:** Go for all our edge code. The browser itself is a packaged C/C++ program (Cog/WPE), launched and supervised by `d-lite-agent`. Static `CGO_ENABLED=0 GOARCH=arm GOARM=6` builds. **No cgo without asking the owner first**, only when there is no alternative.
+- **Audience:** home OSS project for tinkerers and homelabbers. Devices stay enterable: user `admin`, console/serial password (default `d-lite`), key-only SSH with keys from the setup portal, `d-lite-overlay off` for maintenance. Details in `edge/image/AGENTS.md`.
 
 ## Rules
 
 - Setup portal must stay independent of the display so a browser crash cannot block recovery.
 - Server (DAKboard) outage must never erase Wi-Fi credentials or trigger setup mode.
+- Not in v1: audio/video and touch screens (future features, listed in the README). Not planned: factory-reset trigger. Do not invent DAKboard features we have not observed.
 - Keep last working config until a replacement is validated.
-- Never log tokens, serial/id secrets, or Wi-Fi passwords.
+- Never log link codes, DAKboard serial/id, display URLs, or Wi-Fi passwords.
+- Naming: `dak`/`dakboard` only where code or docs refer to DAKboard itself (its API, site, credentials). Our own binaries, units, paths, SSIDs and other code names use `d-lite` (shell variables, which cannot hold a hyphen, use `DLITE_`). Human-readable text says "D-Lite" (a play on "delight"). Never write "TV": say "display". Not affiliated with DAKboard.
 - Do not copy DAK OS weaknesses: verify TLS, no `--ignore-certificate-errors`, no unauthenticated writes of identity from query strings.
 - Keep dev image (SSH, writable, verbose) separate from production image (read-only).
 - Do not bypass DAKboard access controls. Use only behavior needed for compatible registration; flag anything that looks like it could violate DAKboard terms.
@@ -38,6 +41,7 @@ Display a DAKboard page on a Pi Zero 2 W (512 MB) with the best performance poss
 edge/               Runs on the Pi
   image/            OS image build (pi-gen), read-only setup, systemd units
   portal/           Captive portal for Wi-Fi setup (Go, `make test`, `make build-arm`)
+  agent/            d-lite-agent: DAKboard link/check-in, browser, schedule, management portal (Go, `make test`, `make build-arm`)
 ```
 
-Each folder has a `README.md` and `AGENTS.md`. Update this section as code is added (planned: `edge/display`, `edge/checkin`, `edge/manage`).
+Each folder has a `README.md` and `AGENTS.md`. Update this section as code is added .

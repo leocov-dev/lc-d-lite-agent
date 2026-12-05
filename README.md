@@ -1,17 +1,39 @@
-# LC Display Cast Relay: DAK OS Lite
+# D-Lite
 
-A lightweight, read-only Raspberry Pi image for showing a [DAKboard](https://dakboard.com) display on low-power, low-memory devices like the Pi Zero 2 W. It replaces DAKboard's DAK OS and works with the DAKboard website.
+A lightweight alternative to DAKboard's DAK OS for any Raspberry Pi with at least 512 MB of memory. Flash it to an SD card, set up Wi-Fi from your phone, link it to your [DAKboard](https://dakboard.com) account, and the display shows your DAKboard screen.
 
-- Set up Wi-Fi from your phone through a captive portal (no IP address to look up).
-- Registers with DAKboard so it appears in your account.
-- Runs a minimal browser on a read-only system.
+> **Note:** D-Lite is an independent project. It is not affiliated with or endorsed by DAKboard.
 
-**Status:** Early development on branch `feature/dak-os-lite`. The Wi-Fi setup portal and image build work. The browser display and DAKboard registration are not built yet.
+- Built for 512 MB of RAM: a lightweight browser ([Cog](https://github.com/Igalia/cog)/WPE WebKit) instead of Chromium, no desktop.
+- Read-only system that survives power cuts.
+- Wi-Fi setup through a captive portal on your phone.
+- Shows up in DAKboard's Displays & Devices like a DAK OS device.
+- Settings page on your network: orientation, resolution, timezone, screen on/off schedule.
 
-Plan: [.plan/dak-os-lite.md](.plan/dak-os-lite.md)
+<p>
+  <img src="docs/images/setup-portal.png" width="300" alt="Wi-Fi setup portal">
+  <img src="docs/images/settings.png" width="300" alt="Device settings page">
+</p>
 
-## Folders
+**Status:** early development. Works on a test device; a freshly built image has not been tested end to end yet.
 
-- [edge](edge/): everything that runs on the device
+Future features:
+
+- [ ] Touch screen support
+- [ ] Audio
+
+## Local development
+
+You need [mise](https://mise.jdx.dev) (installs the pinned Go version) and Docker for image builds.
+
+```sh
+make -C edge/agent test      # agent unit tests
+make -C edge/portal test     # setup portal unit tests
+edge/image/build.sh dev      # build the dev image into dist/image/dev/
+```
+
+Both web pages run on a Mac without a Pi. See [edge/portal](edge/portal/) and [edge/agent](edge/agent/). To copy builds to a test Pi, put `PI_USER` and `PI_HOST` in `.env` and run `make deploy` in either folder.
+
+More: [edge](edge/) (everything that runs on the device), [plan](.plan/d-lite.md).
 
 [AGENTS.md](AGENTS.md)

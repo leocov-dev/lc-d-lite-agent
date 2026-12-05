@@ -1,0 +1,38 @@
+[Unit]
+Description=d-lite agent (display, DAKboard link and check-in, management portal)
+# Independent of the setup portal: no ordering or dependency on it, so an
+# agent failure can never block recovery. Starts at boot, before Wi-Fi setup,
+# so the display shows setup instructions; linking and the management portal
+# (port 80, used by the setup portal until setup completes) wait for
+# /data/provisioning/complete. No time-sync ordering: without internet the
+# clock may never sync, and the display must still show our pages.
+After=network.target systemd-user-sessions.service
+RequiresMountsFor=/data
+# Keep retrying forever: a DAKboard or network outage must not leave it stopped.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/d-lite-agent
+Restart=always
+RestartSec=5
+# Root: writes /data, binds port 80, starts Cog as d-lite-display, runs
+# systemctl reboot. The rest of the system is read-only to it.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/data
+# /run/d-lite/browser: Cog profile, cache and runtime files (RAM).
+RuntimeDirectory=d-lite
+RuntimeDirectoryMode=0755
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+# Not set: ProtectKernelTunables and RestrictSUIDSGID. Both break WebKit's
+# own bubblewrap sandbox for the web process (Cog dies with "readPIDFromPeer:
+# Unexpected short read"), and that sandbox matters more: it confines the
+# remote page.
+
+[Install]
+WantedBy=multi-user.target

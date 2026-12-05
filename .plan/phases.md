@@ -1,11 +1,11 @@
 # Project Phases
 
-Checklist for `feature/dak-os-lite`. Tick items as they complete. Design: [dak-os-lite.md](dak-os-lite.md).
+Checklist for `feature/dak-os-lite`. Tick items as they complete. Design: [d-lite.md](d-lite.md).
 
-Folder tags: `edge/image`, `edge/portal`, `edge/display`, `edge/checkin`, `edge/manage`.
+Folder tags: `edge/image`, `edge/portal`, `edge/agent`.
 
 ## Phase 0: Cleanup and plan
-- [ ] Pick project name
+- [x] Pick project name: D-Lite
 - [x] Remove backend, protocol, MQTT agent, renderer, spikes, local dev, CI
 - [x] Rewrite README, AGENTS and plan for the new goal
 - [x] Analyze DAK OS 4.22 image (registration, browser launch)
@@ -13,36 +13,40 @@ Folder tags: `edge/image`, `edge/portal`, `edge/display`, `edge/checkin`, `edge/
 ## Phase 1: Base image (done on main, reuse)
 - [x] pi-gen dev and prod images, read-only root, `/data`, admin access `edge/image`
 - [x] Verified on the Zero 2 W: reboot, persistence, no root writes
-- [ ] Remove old `kiosk-agent` references from docs/units if any remain `edge/image`
 
 ## Phase 2: Wi-Fi setup (done on main, reuse)
 - [x] Captive portal, AP-only exclusive mode, NM, SSH keys `edge/portal`
 
-## Phase 3: Browser display
-- [ ] Spike: Cog/WPE (DRM/KMS) vs Chromium (cage) on Zero 2 W with a DAKboard page; GPU split 64 vs 128 MB `edge/display`
-- [ ] Fill in performance targets in the plan from the spike
-- [ ] Read-only browser setup (profile, cache, temp in RAM) `edge/display` `edge/image`
-- [ ] Go display service: launch, watchdog, scheduled reload, offline banner `edge/display`
-- [ ] Display service in the image, independent of the portal `edge/display` `edge/image`
-- [ ] Orientation and resolution applied at boot `edge/display`
+## Phase 3: DAKboard link and check-in
+- [x] Capture the real `/link/DAKOS`, link poll and `devices/connect` exchange (with owner)
+- [x] `d-lite-agent`: link code, poll, identity in `/data`, check-in, unassigned/401 relink, outage keeps state `edge/agent`
+- [x] Local link-code page for the display `edge/agent`
+- [x] Agent in the image (`05-agent`; now a boot service, path unit removed) `edge/image`
+- [x] Verify the honest `d-lite-agent/<version>` user agent against dakboard.com `edge/agent` (check-in accepted on the Pi, 2026-12-05)
+- [ ] Run on the Zero 2 W: link, device appears with real IP, monitor, Wi-Fi `edge/agent` (check-in runs with a seeded identity; fresh link from the display and the DAKboard device view still to check)
+- [ ] Check DAKboard terms for bring-your-own hardware
 
-## Phase 4: Setup portal rework (registration Level 1)
-- [ ] Replace `internal/register` and pairing/server fields with screen URL and timezone `edge/portal`
-- [ ] Optional admin password field `edge/portal`
-- [ ] mDNS hostname `kiosk-xxxx.local` (avahi vs Go responder) `edge/image`
-- [ ] Final page and display show the management address `edge/portal` `edge/display`
-- [ ] Verify on hardware: flash, set up from phone, DAKboard screen shows
+## Phase 4: Browser display
+- [x] Spike: Cog/WPE (DRM/KMS) vs Chromium (cage) on Zero 2 W with a DAKboard page; memory over reloads; Cog tuning matrix. Result: Cog (see plan)
+- [x] Fill in performance targets in the plan from the spike
+- [x] Image: install cog (and WPE), drop Chromium; CMA/GPU settings `edge/image` (packages added; image not rebuilt yet)
+- [x] Read-only browser setup (profile, cache, temp in RAM) `edge/agent` `edge/image`
+- [x] Browser supervision in `d-lite-agent`: launch Cog on the local page with the plan's flags, restart at midnight and below ~80 MB `MemAvailable`, restart on crash `edge/agent` (launches DAKboard directly when linked and online, local page otherwise)
+- [x] Orientation (Cog `rotation`) read from the settings file in `/data` at every Cog start; a change from the management portal is saved atomically, then Cog restarts `edge/agent` (verified on the Pi)
+- [x] Resolution: native mode capped at 1920 wide by default; user-selected mode from settings via `COG_PLATFORM_DRM_VIDEO_MODE` `edge/agent` (user-selected mode not yet tried on hardware)
+- [x] Image: stop forcing 1080p (`hdmi_mode`, `video=` in cmdline); 1080p only as no-EDID fallback; `consoleblank=0`; hidden cursor `edge/image`
+- [x] Local "no connection, retrying" page when the display URL is unreachable at boot `edge/agent`
+- [ ] Measure: clock without seconds (idle CPU), boot to first paint, 24 h run with real reload pattern
 
-## Phase 5: On-device management portal
-- [ ] v1: orientation, resolution, screen on/off schedule, screen URL, timezone, admin password, reboot `edge/manage`
-- [ ] Auth (admin password), LAN only `edge/manage`
+## Phase 5: Setup portal rework
+- [x] Remove `internal/register` and pairing/server/name fields; add timezone and admin password `edge/portal`
+- [x] Last page: "look at the display for a link code" `edge/portal`
+- [ ] Verify on hardware: flash, set up from phone, link, DAKboard screen shows
 
-## Phase 6: DAKboard device registration (Level 2)
-- [ ] Capture the real `/link/DAKOS` and `devices/connect` exchange (with owner)
-- [ ] Check DAKboard terms for BYO hardware
-- [ ] On-display link flow and Pi-local endpoint storing serial/id/display URL `edge/checkin`
-- [ ] Check-in service: report to DAKboard, apply `display_url`, verify TLS `edge/checkin`
-- [ ] Verify the device appears and displays in a DAKboard account
+## Phase 6: On-device management portal
+- [x] v1 in `d-lite-agent` at `http://<device IP>/`: orientation, resolution (all EDID modes, memory warning, not blocked), screen on/off schedule (on device; CEC vs DPMS to test), timezone, admin password, relink, reboot `edge/agent` (schedule: Cog stopped + DPMS off via fbdev, verified; CEC best effort, test display does not answer)
+- [x] Auth (admin password), LAN only `edge/agent`
+- [ ] Optional: mDNS hostname; screen-URL-only mode
 
 ## Phase 7: Hardening
 - [ ] Update mechanism

@@ -3,12 +3,17 @@
 package web
 
 import (
+	"bufio"
 	"context"
 	"embed"
 	"errors"
 	"html/template"
 	"log/slog"
 	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -91,16 +96,39 @@ func (s *Scanner) Security(ssid string) (string, bool) {
 }
 
 type Server struct {
-	Flow       *flow.Flow
-	Scanner    *Scanner
-	DeviceUUID string
-	APSSID     string
-	Log        *slog.Logger
+	Flow    *flow.Flow
+	Scanner *Scanner
+	APSSID  string
+	Zones   []string // timezone choices (see Zones)
+	Log     *slog.Logger
+}
+
+// Zones lists the IANA zones in dir/zone1970.tab, sorted, UTC first.
+func Zones(dir string) []string {
+	zones := []string{"UTC"}
+	f, err := os.Open(filepath.Join(dir, "zone1970.tab"))
+	if err != nil {
+		return zones
+	}
+	defer f.Close()
+	var list []string
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := sc.Text()
+		if strings.HasPrefix(line, "#") {
+			continue
+		}
+		if fld := strings.Split(line, "\t"); len(fld) >= 3 {
+			list = append(list, fld[2])
+		}
+	}
+	sort.Strings(list)
+	return append(zones, list...)
 }
 
 type pageData struct {
-	DeviceUUID string
 	APSSID     string
+	Zones      []string
 	Status     flow.Status
 	Working    bool
 	Failed     bool
@@ -147,12 +175,12 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 		ssid = r.PostFormValue("ssid_other")
 	}
 	in := flow.Form{
-		Name:        r.PostFormValue("name"),
-		SSID:        ssid,
-		Password:    r.PostFormValue("password"),
-		ServerURL:   r.PostFormValue("server_url"),
-		PairingCode: r.PostFormValue("pairing_code"),
-		SSHKeys:     r.PostFormValue("ssh_keys"),
+		SSID:          ssid,
+		Password:      r.PostFormValue("password"),
+		Timezone:      r.PostFormValue("timezone"),
+		AdminPassword: r.PostFormValue("admin_password"),
+		AdminConfirm:  r.PostFormValue("admin_confirm"),
+		SSHKeys:       r.PostFormValue("ssh_keys"),
 	}
 	err := s.Flow.Submit(in)
 	var ve *flow.ValidationError
@@ -160,7 +188,7 @@ func (s *Server) submit(w http.ResponseWriter, r *http.Request) {
 	case err == nil:
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	case errors.As(err, &ve):
-		in.Password = ""
+		in.Password, in.AdminPassword, in.AdminConfirm = "", "", ""
 		s.render(w, in, ve.Msg)
 	case errors.Is(err, flow.ErrBusy):
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -174,7 +202,7 @@ func (s *Server) render(w http.ResponseWriter, form flow.Form, formErr string) {
 	st := s.Flow.Status()
 	nets := s.Scanner.Networks()
 	d := pageData{
-		DeviceUUID: s.DeviceUUID, APSSID: s.APSSID, Status: st,
+		APSSID: s.APSSID, Zones: s.Zones, Status: st,
 		Working: st.Phase == flow.Working, Failed: st.Phase == flow.Failed, Done: st.Phase == flow.Done,
 		FormError: formErr, Networks: nets, Form: form,
 		Scanning: st.Phase == flow.Idle && formErr == "" && !s.Scanner.Ready(),

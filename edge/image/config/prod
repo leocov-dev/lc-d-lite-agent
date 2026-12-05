@@ -1,4 +1,4 @@
-export KIOSK_VARIANT=prod
+export DLITE_VARIANT=prod
 FIRST_USER_NAME=admin
-# Key-only SSH comes from stage-kiosk/04-variant (sshd_config.d), not pi-gen.
+# Key-only SSH comes from stage-d-lite/04-variant (sshd_config.d), not pi-gen.
 ENABLE_SSH=1
