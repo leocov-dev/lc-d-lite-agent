@@ -1,17 +1,15 @@
-# Every push to main makes a release: next semver from the Conventional
-# Commits since the last vX.Y.Z tag (.github/scripts/next-version.sh), the
-# production image built with that version (image.yml), then the tag and a
-# draft GitHub Release with the image. Publish the draft by hand.
+# Pushing a tag vMAJOR.MINOR.PATCH (e.g. v0.2.0) makes a release: the
+# production image built with that version (image.yml), then a draft GitHub
+# Release with the image. Publish the draft by hand.
 # See edge/image/AGENTS.md, "CI".
 name: release
 
 on:
   push:
-    branches: [main]
+    tags: ["v*"]
 
-# One release at a time; a queued run picks up every commit since the last tag.
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -21,51 +19,38 @@ jobs:
   version:
     runs-on: ubuntu-24.04
     outputs:
-      version: ${{ steps.next.outputs.version }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Next version
-        id: next
+      # The agent sends MAJOR.MM to DAKboard, so the minor must stay below 100.
+      - name: Version from tag
+        id: tag
         run: |
-          v=$(.github/scripts/next-version.sh)
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "tag must be vMAJOR.MINOR.PATCH, e.g. v0.2.0" >&2; exit 1; }
+          (( BASH_REMATCH[2] <= 99 )) || { echo "minor must be at most 99 (DAKboard shows MAJOR.MM)" >&2; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "next version: ${v:-none (no commits since last tag)}"
 
   image:
     needs: version
-    if: needs.version.outputs.version != ''
     uses: ./.github/workflows/image.yml
     with:
       version: ${{ needs.version.outputs.version }}
 
   release:
-    needs: [version, image]
+    needs: image
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
-      TAG: v${{ needs.version.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-
       - uses: actions/download-artifact@v4
         with:
           name: d-lite-prod-image
           path: dist
 
-      # Tag now (not on publish) so the next run counts from this version.
-      # Pushed with GITHUB_TOKEN, so it does not trigger other workflows.
-      - name: Tag
-        run: |
-          git tag "$TAG" "$GITHUB_SHA"
-          git push origin "$TAG"
-
       - name: Draft release
         run: |
-          gh release create "$TAG" --draft --verify-tag \
-            --title "D-Lite $TAG" --generate-notes \
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "D-Lite $GITHUB_REF_NAME" --generate-notes \
             dist/*.img.xz dist/SHA256SUMS dist/*.info
