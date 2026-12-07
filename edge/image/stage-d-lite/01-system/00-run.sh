@@ -49,6 +49,14 @@ install -D -m 0644 files/timesyncd-dropin/10-d-lite-data.conf \
 # boots are not systemd "first boots". export-image rebuilds the initramfs.
 install -D -m 0755 files/d-lite-machine-id "${ROOTFS_DIR}/etc/initramfs-tools/scripts/init-bottom/d-lite-machine-id"
 
+# Unused VideoCore multimedia drivers (camera, codecs, analogue audio).
+# export-image rebuilds the initramfs afterwards.
+install -D -m 0644 files/modprobe.d/d-lite-blacklist.conf "${ROOTFS_DIR}/etc/modprobe.d/d-lite-blacklist.conf"
+
+# zram swap: generated into /run at boot, so it works on the read-only root.
+install -m 0644 files/zram/zram-generator.conf "${ROOTFS_DIR}/etc/systemd/zram-generator.conf"
+install -D -m 0644 files/zram/90-d-lite-zram.conf "${ROOTFS_DIR}/etc/sysctl.d/90-d-lite-zram.conf"
+
 # Belt and braces for any first boot (e.g. the hook failed): keep systemd's
 # preset-all from enabling anything. See files/00-d-lite.preset.
 install -D -m 0644 files/00-d-lite.preset "${ROOTFS_DIR}/etc/systemd/system-preset/00-d-lite.preset"

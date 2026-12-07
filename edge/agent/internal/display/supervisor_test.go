@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"slices"
 	"strings"
@@ -34,6 +35,8 @@ type harness struct {
 	procs  []*fakeProc
 	starts chan int
 	mem    int
+	swapT  int
+	swapF  int
 	online bool
 	modes  []string
 	set    *settings.Store
@@ -89,8 +92,9 @@ func newHarness(t *testing.T) (*harness, *Supervisor) {
 		},
 		Modes:          func() []string { h.mu.Lock(); defer h.mu.Unlock(); return h.modes },
 		MemAvailableMB: func() (int, bool) { h.mu.Lock(); defer h.mu.Unlock(); return h.mem, true },
+		SwapMB:         func() (int, int, bool) { h.mu.Lock(); defer h.mu.Unlock(); return h.swapT, h.swapF, true },
 		Log:            slog.New(slog.NewTextHandler(&h.log, nil)),
-		LowMemMB:       80, MemMinUptime: 0, PollInterval: 5 * time.Millisecond,
+		LowMemMB:       80, LowSwapPct: 25, MemMinUptime: 0, PollInterval: 5 * time.Millisecond,
 		StopGrace: time.Second, CrashBackoff: backoff.Backoff{Base: time.Millisecond, Max: 2 * time.Millisecond},
 		StableRuntime: time.Minute,
 	}
@@ -197,6 +201,41 @@ func TestRestartsOnLowMemory(t *testing.T) {
 	waitStart(t, h, 2)
 	if !strings.Contains(h.log.String(), "low memory") {
 		t.Fatal("no low memory log")
+	}
+}
+
+func TestRestartsOnLowSwap(t *testing.T) {
+	h, s := newHarness(t)
+	h.swapT, h.swapF = 192, 100
+	defer run(t, s)()
+	waitStart(t, h, 1)
+	h.mu.Lock()
+	h.swapF = 40 // 21% free
+	h.mu.Unlock()
+	waitStart(t, h, 2)
+	if !strings.Contains(h.log.String(), "low swap") {
+		t.Fatal("no low swap log")
+	}
+}
+
+func TestSwapLow(t *testing.T) {
+	for _, c := range []struct {
+		total, free int
+		ok, want    bool
+	}{
+		{0, 0, true, false},     // no swap
+		{192, 48, true, false},  // exactly 25%
+		{192, 47, true, true},   // below
+		{192, 10, false, false}, // unknown
+	} {
+		s := &Supervisor{LowSwapPct: 25, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
+			SwapMB: func() (int, int, bool) { return c.total, c.free, c.ok }}
+		if got := s.swapLow(); got != c.want {
+			t.Errorf("swapLow(%d, %d, %v) = %v, want %v", c.total, c.free, c.ok, got, c.want)
+		}
+	}
+	if (&Supervisor{LowSwapPct: 25}).swapLow() {
+		t.Error("nil SwapMB reported low")
 	}
 }
 

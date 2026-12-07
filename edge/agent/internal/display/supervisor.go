@@ -26,7 +26,10 @@ type LinkSource interface {
 // Supervisor keeps one browser running and restarts it:
 //   - when it exits (crash), with backoff if it keeps dying quickly;
 //   - every day at local midnight;
-//   - when MemAvailable falls below LowMemMB (WebKit keeps ~15 MB per reload);
+//   - when MemAvailable falls below LowMemMB (WebKit keeps ~15 MB per reload),
+//     or when compressed swap (zram) is nearly full: MemAvailable does not
+//     count swap, so with zram it falls late, after the system has started
+//     compressing pages it still uses;
 //   - when display settings (orientation, mode, timezone) change;
 //   - when the device stops being linked or its display URL changes, so the
 //     local page can show a new link code;
@@ -57,9 +60,13 @@ type Supervisor struct {
 	Modes     func() []string
 	// MemAvailableMB returns MemAvailable; ok false if unknown.
 	MemAvailableMB func() (int, bool)
-	Log            *slog.Logger
+	// SwapMB returns SwapTotal and SwapFree; nil or ok false skips the
+	// swap check, as does a total of 0 (no swap).
+	SwapMB func() (total, free int, ok bool)
+	Log    *slog.Logger
 
 	LowMemMB      int           // 80
+	LowSwapPct    int           // restart when SwapFree is below this % of SwapTotal (25); 0 disables
 	MemMinUptime  time.Duration // no memory restart sooner than this after a start (10 min)
 	PollInterval  time.Duration // memory and mode checks (30 s)
 	StopGrace     time.Duration // TERM to KILL (5 s)
@@ -317,12 +324,30 @@ func (s *Supervisor) watch(ctx context.Context, st settings.Settings, modes []st
 			if m := s.Modes(); len(m) > 0 && !sameStrings(m, modes) {
 				return "display modes changed"
 			}
-			if mb, ok := s.MemAvailableMB(); ok && mb < s.LowMemMB && s.now().Sub(started) >= s.MemMinUptime {
-				s.Log.Warn("low memory", "mem_available_mb", mb)
-				return "low memory"
+			if s.now().Sub(started) >= s.MemMinUptime {
+				if mb, ok := s.MemAvailableMB(); ok && mb < s.LowMemMB {
+					s.Log.Warn("low memory", "mem_available_mb", mb)
+					return "low memory"
+				}
+				if s.swapLow() {
+					return "low swap"
+				}
 			}
 		}
 	}
+}
+
+// swapLow reports whether swap is in use and less than LowSwapPct is free.
+func (s *Supervisor) swapLow() bool {
+	if s.SwapMB == nil || s.LowSwapPct <= 0 {
+		return false
+	}
+	total, free, ok := s.SwapMB()
+	if !ok || total <= 0 || free*100 >= total*s.LowSwapPct {
+		return false
+	}
+	s.Log.Warn("low swap", "swap_total_mb", total, "swap_free_mb", free)
+	return true
 }
 
 func orAuto(m string) string {

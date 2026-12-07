@@ -68,6 +68,13 @@ type ExecLauncher struct {
 	RuntimeDir string
 	UID, GID   int // -1 keeps the agent's own
 	Groups     []uint32
+	// CacheMB > 0 mounts a tmpfs of that size on the cache dir
+	// (XDG_CACHE_HOME): WebKit's disk cache would otherwise grow to its own
+	// limit (100 MB with little free space), all of it in RAM. Needs root.
+	CacheMB int
+	// Warn reports a failed cache mount; the browser then starts without
+	// the limit. Nil discards.
+	Warn func(msg string, args ...any)
 }
 
 // Start prepares the runtime directory and starts the browser.
@@ -75,6 +82,8 @@ func (l ExecLauncher) Start(sp Spec) (Proc, error) {
 	if l.RuntimeDir == "" || l.RuntimeDir == "/" {
 		return nil, errors.New("display: no runtime dir")
 	}
+	cache := filepath.Join(l.RuntimeDir, "cache")
+	unmountCache(cache)
 	if err := os.RemoveAll(l.RuntimeDir); err != nil {
 		return nil, err
 	}
@@ -87,6 +96,11 @@ func (l ExecLauncher) Start(sp Spec) (Proc, error) {
 			if err := os.Chown(p, l.UID, l.GID); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if l.CacheMB > 0 {
+		if err := mountCache(cache, l.CacheMB, l.UID, l.GID); err != nil && l.Warn != nil {
+			l.Warn("browser cache size limit not set", "error", err)
 		}
 	}
 	cmd := exec.Command(sp.Path, sp.Args...)

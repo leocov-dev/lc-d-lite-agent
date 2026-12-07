@@ -6,6 +6,8 @@ overlayroot
 ca-certificates
 iw
 rfkill
+# Compressed swap in RAM (no swap file: the SD card is read-only).
+systemd-zram-generator
 # Display: Cog (WPE WebKit) on DRM/KMS, HDMI-CEC for the screen schedule,
 # a fallback font for pages whose web fonts fail to load.
 cog

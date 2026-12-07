@@ -133,14 +133,16 @@ func run() error {
 		if err != nil {
 			return err
 		}
+		launcher.Warn = log.Warn
 		sup := &display.Supervisor{
 			Settings: set, Link: l,
 			Cog:      display.Cog{Bin: *cogBin, RuntimeDir: *runtimeDir},
 			LocalURL: "http://" + *listen + "/", Online: probe, LocalPoll: 5 * time.Second,
 			Start: launcher.Start, Modes: modes,
 			MemAvailableMB: func() (int, bool) { _, av, ok := sysinfo.Meminfo(); return av, ok },
+			SwapMB:         sysinfo.Swap,
 			Log:            log,
-			LowMemMB:       80, MemMinUptime: 10 * time.Minute, PollInterval: 30 * time.Second,
+			LowMemMB:       80, LowSwapPct: 25, MemMinUptime: 10 * time.Minute, PollInterval: 30 * time.Second,
 			StopGrace: 5 * time.Second, CrashBackoff: backoff.Backoff{Base: 2 * time.Second, Max: time.Minute},
 			StableRuntime: 2 * time.Minute, Blank: display.FBBlank(*fbBlank),
 		}
@@ -290,6 +292,7 @@ func browserLauncher(dir, name string) (display.ExecLauncher, error) {
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
 	l.UID, l.GID = uid, gid
+	l.CacheMB = 16
 	gids, _ := u.GroupIds()
 	for _, g := range gids {
 		if n, err := strconv.Atoi(g); err == nil {

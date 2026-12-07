@@ -40,6 +40,19 @@ func TestEDIDName(t *testing.T) {
 	}
 }
 
+func TestParseSwap(t *testing.T) {
+	tot, free, ok := parseSwap("MemTotal: 435192 kB\nSwapTotal:        196604 kB\nSwapFree:          98304 kB\n")
+	if !ok || tot != 191 || free != 96 {
+		t.Fatalf("%d %d %v", tot, free, ok)
+	}
+	if tot, _, ok := parseSwap("SwapTotal: 0 kB\nSwapFree: 0 kB\n"); !ok || tot != 0 {
+		t.Fatalf("no swap: %d %v", tot, ok)
+	}
+	if _, _, ok := parseSwap("garbage"); ok {
+		t.Fatal("ok on garbage")
+	}
+}
+
 func TestParseMeminfo(t *testing.T) {
 	tot, av, ok := parseMeminfo("MemTotal:         435192 kB\nMemFree:          288544 kB\nMemAvailable:     318616 kB\n")
 	if !ok || tot != 424 || av != 311 {

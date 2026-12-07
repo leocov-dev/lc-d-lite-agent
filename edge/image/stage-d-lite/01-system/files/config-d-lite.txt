@@ -11,6 +11,12 @@ enable_uart=1
 # d-lite-agent picks the display's native mode (up to 1920 wide by default).
 # video= in cmdline.txt keeps 1920x1080 only as the no-EDID fallback.
 hdmi_force_hotplug=1
+# Firmware memory: KMS drives the display and the GPU uses CMA, so the
+# firmware's 64 MB is only for camera and video codecs we do not use.
+# 16 MB selects the cut-down firmware (start_cd.elf) and gives Linux ~48 MB.
+# 512 MB boards only (Zero W, Zero 2 W); larger boards keep the default,
+# Pi 5 ignores gpu_mem.
+gpu_mem_512=16
 # No camera or DSI panel on a D-Lite device.
 camera_auto_detect=0
 display_auto_detect=0

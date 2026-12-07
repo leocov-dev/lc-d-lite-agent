@@ -172,6 +172,33 @@ func parseMeminfo(s string) (totalMB, availableMB int, ok bool) {
 	return totalMB, availableMB, gotT && gotA
 }
 
+// Swap returns SwapTotal and SwapFree in MB from /proc/meminfo; total is 0
+// without swap.
+func Swap() (totalMB, freeMB int, ok bool) {
+	return parseSwap(readFile("/proc/meminfo"))
+}
+
+func parseSwap(s string) (totalMB, freeMB int, ok bool) {
+	var gotT, gotF bool
+	for _, line := range strings.Split(s, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 {
+			continue
+		}
+		kb, err := strconv.Atoi(f[1])
+		if err != nil {
+			continue
+		}
+		switch f[0] {
+		case "SwapTotal:":
+			totalMB, gotT = kb/1024, true
+		case "SwapFree:":
+			freeMB, gotF = kb/1024, true
+		}
+	}
+	return totalMB, freeMB, gotT && gotF
+}
+
 // MACSuffix is the last four hex digits of iface's MAC address, uppercase:
 // the setup portal names its network d-lite-setup-<suffix>.
 func MACSuffix(iface string) string {

@@ -140,6 +140,10 @@ apply() {
 	fi
 	apt-get clean
 	umount /var/lib/apt/lists
+	# Their daily timers are masked (writes would land in the RAM overlay):
+	# run them here, while the root is writable.
+	/usr/libexec/dpkg/dpkg-db-backup || true
+	logrotate /etc/logrotate.conf || true
 	sync
 
 	if [ "$result" = ok ]; then
