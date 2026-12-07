@@ -34,6 +34,13 @@ Display a DAKboard page on a Pi Zero 2 W (512 MB) with the best performance poss
 - Keep dev image (SSH, writable, verbose) separate from production image (read-only).
 - Do not bypass DAKboard access controls. Use only behavior needed for compatible registration; flag anything that looks like it could violate DAKboard terms.
 
+## Releases and version number
+
+- The git tag sets the release version. Pushing `vMAJOR.MINOR.PATCH` (e.g. `v0.2.0`) runs `.github/workflows/release.yml`: it builds the prod image with `VERSION` set from the tag (no `v`) and creates a **draft** GitHub Release; the owner publishes it. Merges to `main` do not release.
+- Never hard-code or bump a version in the source. The agent and portal get `VERSION` at build time (`-ldflags -X main.version`); local builds default to `0.0.0-dev`.
+- DAKboard stores the agent's `release` as a two-decimal number, so the agent sends `MAJOR.MM` derived from the tag (`1.2.3` → `1.02`, patch dropped; `edge/agent/cmd/agent/release.go`). The minor must stay at most 99; the workflow rejects other tags.
+- Details: `edge/image/AGENTS.md`, "CI".
+
 ## Repo layout
 
 ```text
