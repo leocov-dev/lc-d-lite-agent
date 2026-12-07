@@ -12,7 +12,7 @@ The biggest safe gain is one config.txt line: `gpu_mem_512=16` returns about **4
 | Timers | mask `logrotate.timer`, `dpkg-db-backup.timer`; run both in `d-lite-update apply` | no daily copy-ups into the RAM overlay |
 | WebKit cache | 16 MB tmpfs at `$RuntimeDir/cache`, wiped before each launch; optional 4 MB tmpfs for `data` | hard ceiling on browser tmpfs RAM |
 
-> **Implementation note (2026-12-07):** the v0.1.0 image's package list has no `rpi-swap` (pi-gen stage2, which installs it, is skipped), so "no swap" was not caused by the mask. The image installs plain `systemd-zram-generator` instead (`min(ram / 2, 2048)` MiB, zstd, `vm.swappiness=100`, `vm.page-cluster=0`); the agent watches SwapFree (< 25 %), not PSI. The cache was already wiped before each Cog start; only the 16 MB tmpfs limit was new. See `edge/image/AGENTS.md`.
+> **Implementation note (2026-12-07):** the v0.1.0 image's package list has no `rpi-swap` (pi-gen stage2, which installs it, is skipped), so "no swap" was not caused by the mask. The image installs plain `systemd-zram-generator` instead (`min(ram / 2, 2048)` MiB, zstd, `vm.swappiness=100`, `vm.page-cluster=0`); the agent watches SwapFree (< 25 %), not PSI. The cache was already wiped before each Cog start; only the tmpfs limit was new; the owner chose 32 MB (not 16) so more photos stay cached. See `edge/image/AGENTS.md`.
 
 ## gpu_mem=16 frees 48 MB because the firmware no longer draws the screen
 

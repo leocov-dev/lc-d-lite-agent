@@ -292,7 +292,7 @@ func browserLauncher(dir, name string) (display.ExecLauncher, error) {
 	uid, _ := strconv.Atoi(u.Uid)
 	gid, _ := strconv.Atoi(u.Gid)
 	l.UID, l.GID = uid, gid
-	l.CacheMB = 16
+	l.CacheMB = 32
 	gids, _ := u.GroupIds()
 	for _, g := range gids {
 		if n, err := strconv.Atoi(g); err == nil {
