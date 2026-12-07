@@ -5,7 +5,8 @@ A lightweight alternative to DAKboard's DAK OS for any Raspberry Pi with at leas
 > **Note:** D-Lite is an independent project. It is not affiliated with or endorsed by DAKboard.
 
 - Built for 512 MB of RAM: a lightweight browser ([Cog](https://github.com/Igalia/cog)/WPE WebKit) instead of Chromium, no desktop.
-- Read-only system that survives power cuts, with weekly system updates.
+- Read-only system that survives power cuts.
+- Automatic weekly system updates: pick the day and time on the settings page, or turn them off.
 - Wi-Fi setup through a captive portal on your phone.
 - Shows up in DAKboard's Displays & Devices like a DAK OS device.
 - Settings page on your network: orientation, resolution, timezone, screen on/off schedule.
