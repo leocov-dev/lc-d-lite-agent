@@ -10,6 +10,12 @@ A lightweight alternative to DAKboard's DAK OS for any Raspberry Pi with at leas
 - Shows up in DAKboard's Displays & Devices like a DAK OS device.
 - Settings page on your network: orientation, resolution, timezone, screen on/off schedule.
 
+## How to run
+
+1. Download the latest `.img.xz` from [Releases](https://github.com/leocov-dev/lc-d-lite-agent/releases/latest).
+2. Flash it to an SD card with [Raspberry Pi Imager](https://www.raspberrypi.com/software/) ("Use custom") or [balenaEtcher](https://etcher.balena.io). No need to decompress it first: both read `.img.xz` directly.
+3. Put the card in the Pi, connect the display, and power it on. The display shows the next steps.
+
 <p>
   <img src="docs/images/setup-portal.png" width="300" alt="Wi-Fi setup portal">
   <img src="docs/images/settings.png" width="300" alt="Device settings page">
